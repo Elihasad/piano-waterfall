@@ -38,6 +38,7 @@ interface LibraryViewProps {
   language: Language;
   songs: Song[];
   currentSongId: string;
+  initialTab?: 'my' | 'catalog' | 'favorites';
   favoriteIds?: string[];
   onToggleFavorite?: (id: string) => void;
   onSelectSong: (song: Song) => void;
@@ -87,6 +88,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   language,
   songs,
   currentSongId,
+  initialTab = 'my',
   favoriteIds,
   onToggleFavorite,
   onSelectSong,
@@ -95,7 +97,10 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   onDeleteSong,
 }) => {
   const isVi = language === 'vi';
-  const [activeTab, setActiveTab] = useState<'my' | 'catalog' | 'favorites'>('my');
+  const [activeTab, setActiveTab] = useState<'my' | 'catalog' | 'favorites'>(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [localFavIds, setLocalFavIds] = useState<string[]>(() => loadFavoriteIds());
   const effectiveFavIds = favoriteIds ?? localFavIds;
   const favSet = useMemo(() => new Set(effectiveFavIds), [effectiveFavIds]);

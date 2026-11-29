@@ -6,9 +6,12 @@ import {
   Compass,
   Flame,
   GraduationCap,
+  Heart,
   Library,
   Music2,
+  Palette,
   Play,
+  Sliders,
   Sparkles,
   Upload,
 } from 'lucide-react';
@@ -31,6 +34,10 @@ interface HomeViewProps {
   onNavigate: (view: AppView) => void;
   onSelectSong: (song: Song) => void;
   onArrangeSong: (song: Song) => void;
+  onOpenGrandStaffPlayer?: () => void;
+  onOpenMixerPlayer?: () => void;
+  onOpenColorDisplayPlayer?: () => void;
+  onOpenFavoritesLibrary?: () => void;
 }
 
 export const HomeView: React.FC<HomeViewProps> = ({
@@ -41,6 +48,10 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onNavigate,
   onSelectSong,
   onArrangeSong,
+  onOpenGrandStaffPlayer,
+  onOpenMixerPlayer,
+  onOpenColorDisplayPlayer,
+  onOpenFavoritesLibrary,
 }) => {
   const isVi = language === 'vi';
   const stats = practiceStats ?? loadPracticeStats();
@@ -258,6 +269,88 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 );
               })}
             </div>
+          </div>
+        </div>
+
+        {/* Studio v1.3.35 Quick Feature Launchers */}
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between">
+            <h2 className="display-serif text-lg sm:text-xl font-semibold text-[#14151c]">
+              {isVi ? 'Công cụ Phòng Tập Mới · v1.3.35' : 'New Studio Tools · v1.3.35'}
+            </h2>
+          </div>
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            <button
+              type="button"
+              onClick={() => (onOpenGrandStaffPlayer ? onOpenGrandStaffPlayer() : onNavigate('player'))}
+              className="paper-card rounded-2xl p-3.5 text-left hover:border-[#4f46e5]/60 transition space-y-1.5 group"
+            >
+              <div className="w-8 h-8 rounded-xl bg-[#eceefe] text-[#4f46e5] flex items-center justify-center">
+                <Music2 className="w-4 h-4" />
+              </div>
+              <div className="font-bold text-xs sm:text-sm text-[#14151c] group-hover:text-[#4f46e5]">
+                {isVi ? 'Khuông nhạc 5 dòng' : 'Live Grand Staff'}
+              </div>
+              <p className="text-[11px] text-[#4a4f5e] leading-snug">
+                {isVi
+                  ? 'Mở ngay dải bản nhạc Khóa Sol + Fa chạy đồng bộ thác nốt.'
+                  : 'Open scrolling Treble & Bass sheet synced with waterfall.'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => (onOpenMixerPlayer ? onOpenMixerPlayer() : onNavigate('player'))}
+              className="paper-card rounded-2xl p-3.5 text-left hover:border-[#4f46e5]/60 transition space-y-1.5 group"
+            >
+              <div className="w-8 h-8 rounded-xl bg-violet-500/15 text-[#7c3aed] flex items-center justify-center">
+                <Sliders className="w-4 h-4" />
+              </div>
+              <div className="font-bold text-xs sm:text-sm text-[#14151c] group-hover:text-[#4f46e5]">
+                {isVi ? 'Mixer, Strings & Count-In' : 'Mixer, Strings & Count-In'}
+              </div>
+              <p className="text-[11px] text-[#4a4f5e] leading-snug">
+                {isVi
+                  ? 'Âm lượng riêng từng tay, Reverb, dàn dây ấm & MIDI Remote.'
+                  : 'Per-hand volume, Hall Reverb, Warm Strings & MIDI Remote.'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => (onOpenColorDisplayPlayer ? onOpenColorDisplayPlayer() : onNavigate('player'))}
+              className="paper-card rounded-2xl p-3.5 text-left hover:border-[#4f46e5]/60 transition space-y-1.5 group"
+            >
+              <div className="w-8 h-8 rounded-xl bg-[#e1f4ea] text-[#2f9e6c] flex items-center justify-center">
+                <Palette className="w-4 h-4" />
+              </div>
+              <div className="font-bold text-xs sm:text-sm text-[#14151c] group-hover:text-[#4f46e5]">
+                {isVi ? '12 Màu Nốt & Phím QWERTY' : 'ColorNotes & QWERTY'}
+              </div>
+              <p className="text-[11px] text-[#4a4f5e] leading-snug">
+                {isVi
+                  ? 'Tô màu theo 12 cao độ và đánh trực tiếp bằng phím A–L.'
+                  : '12-pitch Boomwhackers colors & laptop A–L piano keys.'}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => (onOpenFavoritesLibrary ? onOpenFavoritesLibrary() : onNavigate('library'))}
+              className="paper-card rounded-2xl p-3.5 text-left hover:border-rose-400/70 transition space-y-1.5 group"
+            >
+              <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 flex items-center justify-center">
+                <Heart className="w-4 h-4 fill-current" />
+              </div>
+              <div className="font-bold text-xs sm:text-sm text-[#14151c] group-hover:text-rose-600">
+                {isVi ? 'Yêu thích & Nhập .mscz' : 'Favorites & .mscz Import'}
+              </div>
+              <p className="text-[11px] text-[#4a4f5e] leading-snug">
+                {isVi
+                  ? 'Danh sách bài ♥ yêu thích & mở thẳng file MuseScore (.mscz).'
+                  : 'Your ♥ saved scores & native MuseScore (.mscz) import.'}
+              </p>
+            </button>
           </div>
         </div>
 

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Play,
   Pause,
@@ -111,6 +111,8 @@ interface TopBarProps {
   onOpenHome?: () => void;
   onOpenLibrary: () => void;
   onOpenSettings: () => void;
+  requestedPopover?: 'hands' | 'display' | null;
+  onClearRequestedPopover?: () => void;
 }
 
 function formatTime(sec: number): string {
@@ -177,10 +179,19 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenHome,
   onOpenLibrary,
   onOpenSettings,
+  requestedPopover = null,
+  onClearRequestedPopover,
 }) => {
   const [openPopover, setOpenPopover] = useState<'hands' | 'loop' | 'sound' | 'display' | null>(
-    null,
+    requestedPopover,
   );
+
+  useEffect(() => {
+    if (requestedPopover) {
+      setOpenPopover(requestedPopover);
+      onClearRequestedPopover?.();
+    }
+  }, [requestedPopover, onClearRequestedPopover]);
 
   const effectiveBpm = Math.round(song.defaultBpm * speedRatio);
   const currentMeasure =
@@ -302,6 +313,85 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>{practiceMode === 'wait' ? t(language, 'modeWait') : t(language, 'modeListen')}</span>
         </button>
 
+        {/* Live Grand Staff Sheet Toggle (MuseScore Continuous View) — placed prominently! */}
+        <button
+          type="button"
+          onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
+          aria-label={language === 'vi' ? 'Bản nhạc 5 dòng' : 'Grand Staff Sheet'}
+          aria-pressed={showGrandStaff}
+          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-bold shrink-0 border transition ${
+            showGrandStaff
+              ? 'bg-[#4f46e5] text-white border-[#4f46e5] shadow-sm'
+              : 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/35 hover:bg-[#dfe2fd]'
+          }`}
+        >
+          <Music2 className="w-3.5 h-3.5" />
+          <span>{language === 'vi' ? 'Khuông nhạc' : 'Sheet'}</span>
+        </button>
+
+        {/* Studio Mixer & Hands Control Popover trigger (Explicit Mixer label!) */}
+        <button
+          type="button"
+          onClick={() => setOpenPopover(openPopover === 'hands' ? null : 'hands')}
+          aria-label={t(language, 'handsTitle')}
+          className={`flex items-center gap-1.5 px-2.5 h-9 rounded-full text-xs font-bold shrink-0 border transition ${
+            openPopover === 'hands' || stringsPadEnabled || midiRemoteEnabled
+              ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
+              : 'bg-[#f8f6f1] text-[#14151c] border-[#e7e3d9] hover:bg-[#edeae2]'
+          }`}
+        >
+          <Sliders className="w-3.5 h-3.5 text-[#4f46e5]" />
+          <span>Mixer</span>
+          <span className="inline-flex items-center gap-0.5">
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: hands.left.visual ? leftHandColor : '#d0ccc2' }}
+            />
+            <span
+              className="w-2 h-2 rounded-full"
+              style={{ background: hands.right.visual ? rightHandColor : '#d0ccc2' }}
+            />
+          </span>
+        </button>
+
+        {/* Display, ColorNotes 12-Pitch & QWERTY Popover — placed prominently! */}
+        <button
+          type="button"
+          onClick={() => setOpenPopover(openPopover === 'display' ? null : 'display')}
+          aria-label={language === 'vi' ? 'Màu sắc & Hiệu ứng' : 'Display & Colors'}
+          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
+            openPopover === 'display' || noteColorMode === 'pitch'
+              ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
+              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+          }`}
+        >
+          <Palette className="w-3.5 h-3.5" />
+          <span>
+            {noteColorMode === 'pitch'
+              ? language === 'vi'
+                ? '12 Màu'
+                : 'Chroma'
+              : language === 'vi'
+                ? 'Hiển thị'
+                : 'Display'}
+          </span>
+        </button>
+
+        {/* Sound Preset */}
+        <button
+          type="button"
+          onClick={() => setOpenPopover(openPopover === 'sound' ? null : 'sound')}
+          aria-label={t(language, 'soundPreset')}
+          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border ${
+            openPopover === 'sound'
+              ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
+              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+          }`}
+        >
+          <Piano className="w-3.5 h-3.5 text-[#4f46e5]" />
+          <span>{soundShortLabel}</span>
+        </button>
+
         {/* Loop A-B */}
         <button
           type="button"
@@ -362,45 +452,6 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        {/* Sound Preset */}
-        <button
-          type="button"
-          onClick={() => setOpenPopover(openPopover === 'sound' ? null : 'sound')}
-          aria-label={t(language, 'soundPreset')}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border ${
-            openPopover === 'sound'
-              ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
-              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
-          }`}
-        >
-          <Piano className="w-3.5 h-3.5 text-[#4f46e5]" />
-          <span>{soundShortLabel}</span>
-        </button>
-
-        {/* Hands Independent Control Popover trigger */}
-        <button
-          type="button"
-          onClick={() => setOpenPopover(openPopover === 'hands' ? null : 'hands')}
-          aria-label={t(language, 'handsTitle')}
-          className={`flex items-center gap-1.5 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
-            openPopover === 'hands'
-              ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
-              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
-          }`}
-        >
-          <Sliders className="w-3.5 h-3.5" />
-          <span className="inline-flex items-center gap-1">
-            <span
-              className="w-2.5 h-2.5 rounded-full"
-              style={{ background: hands.left.visual ? leftHandColor : '#d0ccc2' }}
-            />
-            <span
-              className="w-2.5 h-2.5 rounded-full"
-              style={{ background: hands.right.visual ? rightHandColor : '#d0ccc2' }}
-            />
-          </span>
-        </button>
-
         {/* 1-Tap Fullscreen Focus Mode (hides TopBar so Piano Waterfall gets 100% of phone screen!) */}
         {onToggleFocusMode && (
           <button
@@ -414,38 +465,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             <span className="hidden sm:inline">{language === 'vi' ? 'Full' : 'Full'}</span>
           </button>
         )}
-
-        {/* Live Display, Colors, Effects & Note Labels Popover */}
-        {/* Live Grand Staff Sheet Toggle (MuseScore Continuous View) */}
-        <button
-          type="button"
-          onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
-          aria-label={language === 'vi' ? 'Bản nhạc 5 dòng' : 'Grand Staff Sheet'}
-          aria-pressed={showGrandStaff}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
-            showGrandStaff
-              ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
-              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
-          }`}
-        >
-          <Music2 className="w-3.5 h-3.5" />
-          <span>{language === 'vi' ? 'Khuông nhạc' : 'Sheet'}</span>
-        </button>
-
-        {/* Display & Color Customization */}
-        <button
-          type="button"
-          onClick={() => setOpenPopover(openPopover === 'display' ? null : 'display')}
-          aria-label={language === 'vi' ? 'Màu sắc & Hiệu ứng' : 'Display & Colors'}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
-            openPopover === 'display'
-              ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
-              : 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/30 hover:bg-[#dfe2fd]'
-          }`}
-        >
-          <Palette className="w-3.5 h-3.5" />
-          <span>{language === 'vi' ? 'Hiển thị' : 'Display'}</span>
-        </button>
 
         {/* Note Label Mode */}
         <button

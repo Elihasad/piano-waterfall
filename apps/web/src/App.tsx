@@ -83,6 +83,8 @@ export default function App() {
   const [showPracticePath, setShowPracticePath] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [requestedPopover, setRequestedPopover] = useState<'hands' | 'display' | null>(null);
+  const [libraryInitialTab, setLibraryInitialTab] = useState<'my' | 'catalog' | 'favorites'>('my');
   const [practiceStats, setPracticeStats] = useState(() => loadPracticeStats());
   const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteIds());
 
@@ -543,6 +545,22 @@ export default function App() {
           practiceStats={practiceStats}
           onNavigate={setActiveView}
           onSelectSong={selectSong}
+          onOpenGrandStaffPlayer={() => {
+            handleUpdateSettings({ showGrandStaff: true });
+            setActiveView('player');
+          }}
+          onOpenMixerPlayer={() => {
+            setRequestedPopover('hands');
+            setActiveView('player');
+          }}
+          onOpenColorDisplayPlayer={() => {
+            setRequestedPopover('display');
+            setActiveView('player');
+          }}
+          onOpenFavoritesLibrary={() => {
+            setLibraryInitialTab('favorites');
+            setActiveView('library');
+          }}
           onArrangeSong={(song) => {
             setOriginalSong(song);
             setAccompanimentSong(null);
@@ -650,6 +668,8 @@ export default function App() {
                   setActiveView('library');
                 }}
                 onOpenSettings={() => setShowSettings(true)}
+                requestedPopover={requestedPopover}
+                onClearRequestedPopover={() => setRequestedPopover(null)}
               />
 
               {!isPortraitMobile && (
@@ -773,6 +793,7 @@ export default function App() {
           language={settings.language}
           songs={songs}
           currentSongId={originalSong.id}
+          initialTab={libraryInitialTab}
           favoriteIds={favoriteIds}
           onToggleFavorite={handleToggleFavorite}
           onSelectSong={selectSong}
