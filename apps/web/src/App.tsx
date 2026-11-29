@@ -695,7 +695,7 @@ export default function App() {
               {(settings.showGrandStaff ?? false) && (
                 <GrandStaffStrip
                   song={currentSong}
-                  currentTimeSec={snapshot.currentTimeSec}
+                  clock={clock}
                   transpose={snapshot.transpose}
                   hands={snapshot.hands}
                   handSplitMode={settings.handSplitMode ?? 'auto'}
