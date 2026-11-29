@@ -47,6 +47,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const manualPressedRef = useRef<Set<number>>(new Set());
+  const activeKeyPointersRef = useRef<Map<number, number>>(new Map());
   const scrubRef = useRef<{
     active: boolean;
     startY: number;
@@ -193,6 +194,14 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     onSnapshotTick,
   ]);
 
+  const releaseKeyIfUnheld = (midi: number) => {
+    for (const heldMidi of activeKeyPointersRef.current.values()) {
+      if (heldMidi === midi) return;
+    }
+    manualPressedRef.current.delete(midi);
+    clock.handleUserNoteOff(midi);
+  };
+
   const handlePointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -201,14 +210,16 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     if (y >= waterfallHeight) {
       const midi = hitTestKey(layout, x, y - waterfallHeight);
       if (midi !== null) {
-        void player.unlock();
-        player.playNote(midi, 0.85, 0.85);
-        clock.handleUserNoteOn(midi);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // ignore if unsupported in synthetic test events
+        }
+        activeKeyPointersRef.current.set(e.pointerId, midi);
         manualPressedRef.current.add(midi);
-        setTimeout(() => {
-          manualPressedRef.current.delete(midi);
-          clock.handleUserNoteOff(midi);
-        }, 320);
+        void player.unlock();
+        player.playNote(midi, 1.0, 0.85);
+        clock.handleUserNoteOn(midi);
         onSnapshotTick(clock.getSnapshot());
       }
       return;
@@ -222,10 +233,31 @@ export const PianoStage: React.FC<PianoStageProps> = ({
       wasPlaying: snap.isPlaying,
     };
     if (snap.isPlaying) clock.pause();
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activeKeyPointersRef.current.has(e.pointerId)) {
+      const rect = e.currentTarget.getBoundingClientRect();
+      const x = e.clientX - rect.left;
+      const y = e.clientY - rect.top;
+      const prevMidi = activeKeyPointersRef.current.get(e.pointerId)!;
+      const nextMidi = y >= waterfallHeight ? hitTestKey(layout, x, y - waterfallHeight) : null;
+      if (nextMidi !== null && nextMidi !== prevMidi) {
+        activeKeyPointersRef.current.set(e.pointerId, nextMidi);
+        releaseKeyIfUnheld(prevMidi);
+        manualPressedRef.current.add(nextMidi);
+        player.playNote(nextMidi, 1.0, 0.82);
+        clock.handleUserNoteOn(nextMidi);
+        onSnapshotTick(clock.getSnapshot());
+      }
+      return;
+    }
+
     if (!scrubRef.current.active) return;
     const rect = e.currentTarget.getBoundingClientRect();
     const y = e.clientY - rect.top;
@@ -236,7 +268,15 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     onSnapshotTick(clock.getSnapshot());
   };
 
-  const handlePointerUp = () => {
+  const handlePointerUp = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (activeKeyPointersRef.current.has(e.pointerId)) {
+      const midi = activeKeyPointersRef.current.get(e.pointerId)!;
+      activeKeyPointersRef.current.delete(e.pointerId);
+      releaseKeyIfUnheld(midi);
+      onSnapshotTick(clock.getSnapshot());
+      return;
+    }
+
     if (!scrubRef.current.active) return;
     const shouldResume = scrubRef.current.wasPlaying;
     scrubRef.current.active = false;

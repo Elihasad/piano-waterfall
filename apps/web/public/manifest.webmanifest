@@ -1,13 +1,13 @@
 {
-  "name": "Piano Waterfall",
-  "short_name": "PianoWaterfall",
-  "description": "Tập đàn piano kiểu thác nước với tên nốt C, D, E từ MusicXML, MIDI & PDF",
+  "name": "Piano Waterfall · Studio",
+  "short_name": "Piano Waterfall",
+  "description": "100% Offline Piano Waterfall Studio, 10,500+ Built-in Scores, Accompaniment Arranger & Music Theory",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "orientation": "landscape",
-  "theme_color": "#121216",
-  "background_color": "#121216",
+  "orientation": "any",
+  "theme_color": "#f8f6f1",
+  "background_color": "#14151c",
   "icons": [
     {
       "src": "./icon.svg",

@@ -76,6 +76,9 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fallbackTitle: string): Son
       pedalDownAt = null;
     }
   }
+  if (pedalDownAt !== null) {
+    pedalIntervals.push({ start: pedalDownAt, end: Infinity });
+  }
 
   const findPedalRelease = (noteEnd: number): number | null => {
     for (const iv of pedalIntervals) {

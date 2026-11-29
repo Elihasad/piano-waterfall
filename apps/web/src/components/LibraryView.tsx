@@ -22,7 +22,6 @@ import {
 import { enrichSongMetadata } from '../core/accompaniment/difficultyClassifier';
 import { t } from '../core/i18n';
 import { parseSongFile } from '../core/parsers';
-import { parsePdfOffline } from '../core/parsers/pdfOfflineOmr';
 import type { DifficultyTier, Language, PianoGrade, Song, SourceFormat } from '../core/types';
 import {
   inferMusicGenre,
@@ -196,6 +195,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         try {
           let song: Song;
           if (file.name.toLowerCase().endsWith('.pdf')) {
+            const { parsePdfOffline } = await import('../core/parsers/pdfOfflineOmr');
             song = await parsePdfOffline(file, (p) =>
               setImportStatus({
                 fileIndex: i + 1,

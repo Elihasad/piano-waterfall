@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piano-waterfall-v1.3.31';
+const CACHE_NAME = 'piano-waterfall-v1.3.32';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -8,7 +8,8 @@ self.addEventListener('install', (event) => {
         './index.html',
         './icon.svg',
         './manifest.webmanifest',
-        './catalog/public-domain-catalog.json?v=10521',
+        './samples/steinway/manifest.json',
+        './catalog/public-domain-catalog.json?v=10521b',
       ];
       await cache.addAll(coreAssets);
       try {
