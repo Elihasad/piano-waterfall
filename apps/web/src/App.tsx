@@ -18,6 +18,13 @@ import { ACCOMPANIMENT_STYLES } from './core/accompaniment/accompanimentGenerato
 import { analyzeSongHarmony } from './core/accompaniment/harmonyAnalyzer';
 import { t } from './core/i18n';
 import {
+  loadFavoriteIds,
+  loadPracticeStats,
+  recordPracticeDelta,
+  toggleFavoriteId,
+} from './core/practiceStats';
+import { MAX_QWERTY_OCTAVE, MIN_QWERTY_OCTAVE, qwertyCodeToMidi } from './core/qwertyPiano';
+import {
   deleteSong,
   getSettings,
   saveSettings,
@@ -69,6 +76,16 @@ export default function App() {
   const [showPracticePath, setShowPracticePath] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [focusMode, setFocusMode] = useState(false);
+  const [practiceStats, setPracticeStats] = useState(() => loadPracticeStats());
+  const [favoriteIds, setFavoriteIds] = useState<string[]>(() => loadFavoriteIds());
+
+  const handleUserNoteRecorded = useCallback(() => {
+    setPracticeStats(recordPracticeDelta(0, 1));
+  }, []);
+
+  const handleToggleFavorite = useCallback((songId: string) => {
+    setFavoriteIds(toggleFavoriteId(songId));
+  }, []);
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
@@ -85,6 +102,7 @@ export default function App() {
     connectedNames: [],
   });
   const externalPressedRef = useRef<Set<number>>(new Set());
+  const heldQwertyRef = useRef<Map<string, number>>(new Map());
   const midiManagerRef = useRef<MidiInputManager | null>(null);
 
   const [snapshot, setSnapshot] = useState<PlaybackSnapshot>(() => {
@@ -115,6 +133,7 @@ export default function App() {
         void player.unlock();
         player.playNote(midi, 1.2, velocity);
         clock.handleUserNoteOn(midi);
+        handleUserNoteRecorded();
         setSnapshot(clock.getSnapshot());
       },
       onNoteOff: (midi) => {
@@ -127,12 +146,21 @@ export default function App() {
     });
     midiManagerRef.current = manager;
     void manager.connect();
-  }, [clock, player]);
+  }, [clock, player, handleUserNoteRecorded]);
 
   useEffect(() => {
     connectMidi();
     return () => midiManagerRef.current?.disconnect();
   }, [connectMidi]);
+
+  // Track active practice duration in 5-second ticks while playing
+  useEffect(() => {
+    if (!snapshot.isPlaying) return;
+    const timerId = window.setInterval(() => {
+      setPracticeStats(recordPracticeDelta(5, 0));
+    }, 5000);
+    return () => window.clearInterval(timerId);
+  }, [snapshot.isPlaying]);
 
   useEffect(() => {
     const checkOrientation = () => {
@@ -326,12 +354,68 @@ export default function App() {
     handleUpdateSettings({ noteLabelMode: nextMode });
   }, [settings.noteLabelMode, handleUpdateSettings]);
 
-  // Desktop keyboard shortcuts (active in Player view)
+  // Desktop keyboard shortcuts + Computer QWERTY Piano (active in Player view)
   useEffect(() => {
+    const qwertyEnabled = settings.qwertyPianoEnabled ?? true;
+    const qwertyOctave = settings.qwertyOctave ?? 4;
+
+    const releaseAllQwerty = () => {
+      if (heldQwertyRef.current.size === 0) return;
+      const midis = new Set(heldQwertyRef.current.values());
+      heldQwertyRef.current.clear();
+      for (const midi of midis) {
+        externalPressedRef.current.delete(midi);
+        clock.handleUserNoteOff(midi);
+      }
+      setSnapshot(clock.getSnapshot());
+    };
+
     const onKeyDown = (e: KeyboardEvent) => {
       if (activeView !== 'player' || showSettings || showPracticePath) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+
+      if (qwertyEnabled) {
+        if (e.code === 'KeyZ') {
+          e.preventDefault();
+          if (!e.repeat) {
+            handleUpdateSettings({
+              qwertyOctave: Math.max(MIN_QWERTY_OCTAVE, qwertyOctave - 1),
+            });
+          }
+          return;
+        }
+        if (e.code === 'KeyX') {
+          e.preventDefault();
+          if (!e.repeat) {
+            handleUpdateSettings({
+              qwertyOctave: Math.min(MAX_QWERTY_OCTAVE, qwertyOctave + 1),
+            });
+          }
+          return;
+        }
+
+        const midi = qwertyCodeToMidi(e.code, qwertyOctave);
+        if (midi !== null) {
+          e.preventDefault();
+          if (!e.repeat && !heldQwertyRef.current.has(e.code)) {
+            heldQwertyRef.current.set(e.code, midi);
+            externalPressedRef.current.add(midi);
+            void player.unlock();
+            player.playNote(midi, 1.1, 0.82);
+            clock.handleUserNoteOn(midi);
+            handleUserNoteRecorded();
+            setSnapshot(clock.getSnapshot());
+          }
+          return;
+        }
+      }
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -344,20 +428,45 @@ export default function App() {
         handleStepMeasure(1);
       } else if (e.key.toLowerCase() === 'r') {
         handleRestart();
-      } else if (e.key.toLowerCase() === 'l') {
+      } else if (e.code === 'BracketLeft' || (!qwertyEnabled && e.key.toLowerCase() === 'l')) {
         const s = clock.getSnapshot();
         handleLoopChange(!s.loopEnabled, s.loopStartMeasure, s.loopEndMeasure);
       } else if (e.key.toLowerCase() === 'm') {
         handleToggleMetronome();
       }
     };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      const midi = heldQwertyRef.current.get(e.code);
+      if (midi === undefined) return;
+      heldQwertyRef.current.delete(e.code);
+      const stillHeld = Array.from(heldQwertyRef.current.values()).includes(midi);
+      if (!stillHeld) {
+        externalPressedRef.current.delete(midi);
+        clock.handleUserNoteOff(midi);
+        setSnapshot(clock.getSnapshot());
+      }
+    };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', releaseAllQwerty);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', releaseAllQwerty);
+      releaseAllQwerty();
+    };
   }, [
     activeView,
     showSettings,
     showPracticePath,
+    settings.qwertyPianoEnabled,
+    settings.qwertyOctave,
     clock,
+    player,
+    handleUpdateSettings,
+    handleUserNoteRecorded,
     handleTogglePlay,
     handleStepMeasure,
     handleRestart,
@@ -389,6 +498,7 @@ export default function App() {
           language={settings.language}
           songs={songs}
           currentSong={currentSong}
+          practiceStats={practiceStats}
           onNavigate={setActiveView}
           onSelectSong={selectSong}
           onArrangeSong={(song) => {
@@ -428,6 +538,8 @@ export default function App() {
                 leftHandColor={settings.leftHandColor ?? '#4ade80'}
                 rightHandColor={settings.rightHandColor ?? '#22d3ee'}
                 handSplitMode={settings.handSplitMode ?? 'auto'}
+                qwertyPianoEnabled={settings.qwertyPianoEnabled ?? true}
+                qwertyOctave={settings.qwertyOctave ?? 4}
                 fullKeyboard={fullKeyboard}
                 darkTheme={darkTheme}
                 isAccompanimentActive={Boolean(accompanimentSong)}
@@ -566,6 +678,7 @@ export default function App() {
             effectsEnabled={settings.effectsEnabled}
             fullKeyboard={fullKeyboard}
             externalPressedMidis={externalPressedRef.current}
+            onUserNotePlayed={handleUserNoteRecorded}
             onSnapshotTick={setSnapshot}
           />
 
@@ -586,6 +699,8 @@ export default function App() {
           language={settings.language}
           songs={songs}
           currentSongId={originalSong.id}
+          favoriteIds={favoriteIds}
+          onToggleFavorite={handleToggleFavorite}
           onSelectSong={selectSong}
           onArrangeSong={(song) => {
             setOriginalSong(song);

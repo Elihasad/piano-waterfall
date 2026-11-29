@@ -132,5 +132,7 @@ export interface AppSettings {
   leftHandColor: string;
   rightHandColor: string;
   handSplitMode: HandSplitMode;
+  qwertyPianoEnabled?: boolean;
+  qwertyOctave?: number;
   effectsEnabled: boolean;
 }

@@ -18,6 +18,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   leftHandColor: '#4ade80',
   rightHandColor: '#22d3ee',
   handSplitMode: 'auto',
+  qwertyPianoEnabled: true,
+  qwertyOctave: 4,
   effectsEnabled: true,
 };
 

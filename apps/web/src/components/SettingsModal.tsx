@@ -47,6 +47,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [handSplitMode, setHandSplitMode] = useState<HandSplitMode>(
     settings.handSplitMode ?? 'auto',
   );
+  const [qwertyPianoEnabled, setQwertyPianoEnabled] = useState(
+    settings.qwertyPianoEnabled ?? true,
+  );
 
   const isVi = language === 'vi';
 
@@ -62,6 +65,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       leftHandColor,
       rightHandColor,
       handSplitMode,
+      qwertyPianoEnabled,
     });
     onClose();
   };
@@ -75,7 +79,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-[#e7e3d9]">
           <h2 className="display-serif text-base font-bold text-[#14151c]">
             {t(language, 'settingsTitle')}{' '}
-            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.32</span>
+            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.33</span>
           </h2>
           <button
             type="button"
@@ -233,6 +237,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={effectsEnabled}
                 onChange={(e) => setEffectsEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            {/* Computer QWERTY Piano Toggle */}
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <div>
+                <div className="font-semibold text-[#14151c]">
+                  {isVi ? 'Đánh đàn bằng bàn phím máy tính (QWERTY)' : 'Play piano with computer keyboard'}
+                </div>
+                <div className="text-[10px] text-[#888d9c]">
+                  {isVi ? 'Phím A–L & W–P · Z / X chuyển quãng tám' : 'Keys A–L & W–P · Z / X shifts octave'}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={qwertyPianoEnabled}
+                onChange={(e) => setQwertyPianoEnabled(e.target.checked)}
                 className="w-4 h-4 accent-[#4f46e5]"
               />
             </label>

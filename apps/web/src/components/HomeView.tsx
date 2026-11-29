@@ -2,14 +2,24 @@ import React from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Clock,
   Compass,
+  Flame,
   GraduationCap,
   Library,
+  Music2,
   Play,
   Sparkles,
   Upload,
 } from 'lucide-react';
 import { analyzeSongHarmony } from '../core/accompaniment/harmonyAnalyzer';
+import {
+  computeStreakDays,
+  formatLocalDateIso,
+  getLast7DaysActivity,
+  loadPracticeStats,
+  type PracticeStats,
+} from '../core/practiceStats';
 import type { Language, Song } from '../core/types';
 import type { AppView } from './AppShell';
 
@@ -17,6 +27,7 @@ interface HomeViewProps {
   language: Language;
   songs: Song[];
   currentSong: Song;
+  practiceStats?: PracticeStats;
   onNavigate: (view: AppView) => void;
   onSelectSong: (song: Song) => void;
   onArrangeSong: (song: Song) => void;
@@ -26,11 +37,19 @@ export const HomeView: React.FC<HomeViewProps> = ({
   language,
   songs,
   currentSong,
+  practiceStats,
   onNavigate,
   onSelectSong,
   onArrangeSong,
 }) => {
   const isVi = language === 'vi';
+  const stats = practiceStats ?? loadPracticeStats();
+  const streakDays = computeStreakDays(stats);
+  const todaySec = stats.dailySeconds[formatLocalDateIso()] ?? 0;
+  const todayMin = todaySec > 0 ? Math.max(1, Math.round(todaySec / 60)) : 0;
+  const totalMin = stats.totalSeconds > 0 ? Math.max(1, Math.round(stats.totalSeconds / 60)) : 0;
+  const weekActivity = getLast7DaysActivity(stats);
+  const maxWeekMin = Math.max(15, ...weekActivity.map((d) => d.minutes));
 
   const quickCards: Array<{
     view: AppView;
@@ -133,6 +152,111 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <Upload className="w-4 h-4" />
                 {isVi ? 'Nhập file MIDI / PDF' : 'Import MIDI / PDF'}
               </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Practice Streak & 7-Day Activity Dashboard */}
+        <div className="paper-card rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-3 flex-1 min-w-0">
+            <div className="flex items-center gap-3">
+              <div
+                className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${
+                  streakDays > 0
+                    ? 'bg-gradient-to-br from-amber-400/25 to-orange-500/20 text-orange-600'
+                    : 'bg-[#f3f0e8] text-[#888d9c]'
+                }`}
+              >
+                <Flame className={`w-5 h-5 ${streakDays > 0 ? 'fill-orange-500 text-orange-500' : ''}`} />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="display-serif text-lg sm:text-xl font-bold text-[#14151c]">
+                    {isVi
+                      ? `Chuỗi tập đàn: ${streakDays} ngày`
+                      : `${streakDays}-Day Practice Streak`}
+                  </span>
+                  {todayMin > 0 && (
+                    <span className="px-2 py-0.5 rounded-full bg-[#e1f4ea] text-[#2f9e6c] text-[10px] font-bold">
+                      {isVi ? '✓ Đã tập hôm nay' : '✓ Practiced today'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs text-[#4a4f5e]">
+                  {isVi
+                    ? 'Duy trì tập đều đặn mỗi ngày trên điện thoại, MIDI hoặc bàn phím máy tính (A–L).'
+                    : 'Keep practicing daily via touch, MIDI keyboard, or computer keys (A–L).'}
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="rounded-xl bg-[#f8f6f1] border border-[#e7e3d9] px-3 py-2">
+                <div className="text-[10px] font-semibold text-[#888d9c] flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#4f46e5]" />
+                  {isVi ? 'Hôm nay' : 'Today'}
+                </div>
+                <div className="font-mono font-bold text-sm sm:text-base text-[#14151c] mt-0.5">
+                  {todayMin} <span className="text-[11px] font-normal text-[#4a4f5e]">{isVi ? 'phút' : 'min'}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#f8f6f1] border border-[#e7e3d9] px-3 py-2">
+                <div className="text-[10px] font-semibold text-[#888d9c] flex items-center gap-1">
+                  <Clock className="w-3 h-3 text-[#2f9e6c]" />
+                  {isVi ? 'Tổng tích lũy' : 'Total time'}
+                </div>
+                <div className="font-mono font-bold text-sm sm:text-base text-[#14151c] mt-0.5">
+                  {totalMin} <span className="text-[11px] font-normal text-[#4a4f5e]">{isVi ? 'phút' : 'min'}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl bg-[#f8f6f1] border border-[#e7e3d9] px-3 py-2">
+                <div className="text-[10px] font-semibold text-[#888d9c] flex items-center gap-1">
+                  <Music2 className="w-3 h-3 text-[#7c3aed]" />
+                  {isVi ? 'Nốt đã đánh' : 'Notes played'}
+                </div>
+                <div className="font-mono font-bold text-sm sm:text-base text-[#14151c] mt-0.5">
+                  {stats.totalNotesPlayed.toLocaleString()}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* 7-Day Activity Mini Bar Chart */}
+          <div className="rounded-xl bg-[#f8f6f1] border border-[#e7e3d9] px-3.5 py-3 md:w-64 shrink-0">
+            <div className="flex items-center justify-between text-[10px] font-semibold text-[#888d9c] mb-2">
+              <span>{isVi ? 'Hoạt động 7 ngày qua' : 'Last 7 days'}</span>
+              <span className="font-mono">{isVi ? 'phút/ngày' : 'min/day'}</span>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5 items-end h-16">
+              {weekActivity.map((d) => {
+                const pct = d.minutes > 0 ? Math.max(18, Math.round((d.minutes / maxWeekMin) * 100)) : 8;
+                return (
+                  <div key={d.dateIso} className="flex flex-col items-center justify-end h-full gap-1">
+                    <div className="w-full flex-1 flex items-end justify-center">
+                      <div
+                        title={`${d.dateIso}: ${d.minutes} ${isVi ? 'phút' : 'min'}`}
+                        style={{ height: `${pct}%` }}
+                        className={`w-full max-w-[18px] rounded-t-md transition-all ${
+                          d.minutes > 0
+                            ? d.isToday
+                              ? 'bg-gradient-to-t from-[#4f46e5] to-[#7c3aed]'
+                              : 'bg-[#4f46e5]/75'
+                            : 'bg-[#dfd9cc]'
+                        }`}
+                      />
+                    </div>
+                    <span
+                      className={`text-[10px] font-mono leading-none ${
+                        d.isToday ? 'font-bold text-[#4f46e5]' : 'text-[#64697a]'
+                      }`}
+                    >
+                      {isVi ? d.dayShortVi : d.dayShortEn}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

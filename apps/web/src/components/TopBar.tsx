@@ -71,6 +71,8 @@ interface TopBarProps {
   leftHandColor?: string;
   rightHandColor?: string;
   handSplitMode?: HandSplitMode;
+  qwertyPianoEnabled?: boolean;
+  qwertyOctave?: number;
   fullKeyboard: boolean;
   darkTheme?: boolean;
   isAccompanimentActive?: boolean;
@@ -130,6 +132,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   leftHandColor = '#4ade80',
   rightHandColor = '#22d3ee',
   handSplitMode = 'auto',
+  qwertyPianoEnabled = true,
+  qwertyOctave = 4,
   fullKeyboard,
   darkTheme = false,
   onTogglePlay,
@@ -915,6 +919,28 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="w-4 h-4 accent-indigo-500"
               />
             </label>
+            <div className="pt-1.5 border-t border-[#2c2e3b] space-y-1">
+              <label className="flex items-center justify-between cursor-pointer">
+                <span className="text-slate-200 font-medium">
+                  {language === 'vi'
+                    ? `Đánh bằng phím máy tính (C${qwertyOctave} · Z/X đổi quãng)`
+                    : `Computer QWERTY Piano (C${qwertyOctave} · Z/X octave)`}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={qwertyPianoEnabled}
+                  onChange={(e) =>
+                    onUpdateDisplaySettings?.({ qwertyPianoEnabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-indigo-500"
+                />
+              </label>
+              {qwertyPianoEnabled && (
+                <div className="text-[10px] text-slate-400 font-mono">
+                  A S D F G H J K L ; &apos; (trắng) · W E T Y U O P (đen)
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}

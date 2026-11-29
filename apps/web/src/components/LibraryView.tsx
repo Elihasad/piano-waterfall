@@ -8,6 +8,7 @@ import {
   Clock,
   FileText,
   Globe,
+  Heart,
   Loader2,
   Music,
   Play,
@@ -22,6 +23,7 @@ import {
 import { enrichSongMetadata } from '../core/accompaniment/difficultyClassifier';
 import { t } from '../core/i18n';
 import { parseSongFile } from '../core/parsers';
+import { loadFavoriteIds, toggleFavoriteId } from '../core/practiceStats';
 import type { DifficultyTier, Language, PianoGrade, Song, SourceFormat } from '../core/types';
 import {
   inferMusicGenre,
@@ -36,6 +38,8 @@ interface LibraryViewProps {
   language: Language;
   songs: Song[];
   currentSongId: string;
+  favoriteIds?: string[];
+  onToggleFavorite?: (id: string) => void;
   onSelectSong: (song: Song) => void;
   onArrangeSong: (song: Song) => void;
   onImportSong: (song: Song) => Promise<void>;
@@ -83,13 +87,26 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   language,
   songs,
   currentSongId,
+  favoriteIds,
+  onToggleFavorite,
   onSelectSong,
   onArrangeSong,
   onImportSong,
   onDeleteSong,
 }) => {
   const isVi = language === 'vi';
-  const [activeTab, setActiveTab] = useState<'my' | 'catalog'>('my');
+  const [activeTab, setActiveTab] = useState<'my' | 'catalog' | 'favorites'>('my');
+  const [localFavIds, setLocalFavIds] = useState<string[]>(() => loadFavoriteIds());
+  const effectiveFavIds = favoriteIds ?? localFavIds;
+  const favSet = useMemo(() => new Set(effectiveFavIds), [effectiveFavIds]);
+
+  const handleHeartClick = (id: string) => {
+    if (onToggleFavorite) {
+      onToggleFavorite(id);
+    } else {
+      setLocalFavIds(toggleFavoriteId(id));
+    }
+  };
   const [query, setQuery] = useState('');
   const [selectedDifficulties, setSelectedDifficulties] = useState<DifficultyTier[]>([]);
   const [selectedGenres, setSelectedGenres] = useState<MusicGenre[]>([]);
@@ -139,6 +156,19 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     [songs],
   );
 
+  const savedIds = useMemo(() => new Set(songs.map((s) => s.id)), [songs]);
+
+  const validFavCount = useMemo(() => {
+    const known = new Set<string>();
+    for (const s of songs) {
+      if (favSet.has(s.id)) known.add(s.id);
+    }
+    for (const c of catalogEntries) {
+      if (favSet.has(c.id)) known.add(c.id);
+    }
+    return known.size;
+  }, [songs, catalogEntries, favSet]);
+
   // Facet counts for the active tab (MuseScore-style live counts!)
   const facetCounts = useMemo(() => {
     const diff: Record<DifficultyTier, number> = { beginner: 0, intermediate: 0, advanced: 0 };
@@ -154,8 +184,25 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
         format[s.sourceFormat] = (format[s.sourceFormat] ?? 0) + 1;
         if (s.detectedKey?.label) keys.add(s.detectedKey.label);
       }
-    } else {
+    } else if (activeTab === 'catalog') {
       for (const c of catalogEntries) {
+        diff[c.difficulty] = (diff[c.difficulty] ?? 0) + 1;
+        genre[c.genre] = (genre[c.genre] ?? 0) + 1;
+        const fmt: SourceFormat = c.format === 'mid' ? 'midi' : 'musicxml';
+        format[fmt] = (format[fmt] ?? 0) + 1;
+        keys.add(c.keyLabel);
+      }
+    } else {
+      for (const s of enrichedSongs) {
+        if (!favSet.has(s.id)) continue;
+        const d = s.difficulty ?? 'beginner';
+        diff[d] = (diff[d] ?? 0) + 1;
+        genre[s.genre] = (genre[s.genre] ?? 0) + 1;
+        format[s.sourceFormat] = (format[s.sourceFormat] ?? 0) + 1;
+        if (s.detectedKey?.label) keys.add(s.detectedKey.label);
+      }
+      for (const c of catalogEntries) {
+        if (!favSet.has(c.id) || savedIds.has(c.id)) continue;
         diff[c.difficulty] = (diff[c.difficulty] ?? 0) + 1;
         genre[c.genre] = (genre[c.genre] ?? 0) + 1;
         const fmt: SourceFormat = c.format === 'mid' ? 'midi' : 'musicxml';
@@ -170,7 +217,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
       format,
       keys: Array.from(keys).sort(),
     };
-  }, [activeTab, enrichedSongs, catalogEntries]);
+  }, [activeTab, enrichedSongs, catalogEntries, favSet, savedIds]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
@@ -383,14 +430,74 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     sortBy,
   ]);
 
-  const totalItems = activeTab === 'my' ? filteredMySongs.length : filteredCatalog.length;
+  const filteredFavorites = useMemo(() => {
+    type FavRow =
+      | {
+          kind: 'my';
+          id: string;
+          title: string;
+          gradeNum: number;
+          durationSec: number;
+          song: (typeof enrichedSongs)[number];
+        }
+      | {
+          kind: 'catalog';
+          id: string;
+          title: string;
+          gradeNum: number;
+          durationSec: number;
+          entry: PublicDomainCatalogEntry;
+        };
+
+    const rows: FavRow[] = [];
+    for (const s of filteredMySongs) {
+      if (favSet.has(s.id)) {
+        rows.push({
+          kind: 'my',
+          id: s.id,
+          title: s.title,
+          gradeNum: s.gradeNum ?? 1,
+          durationSec: s.durationSec,
+          song: s,
+        });
+      }
+    }
+    for (const c of filteredCatalog) {
+      if (favSet.has(c.id) && !savedIds.has(c.id)) {
+        rows.push({
+          kind: 'catalog',
+          id: c.id,
+          title: c.title,
+          gradeNum: c.gradeNum,
+          durationSec: c.durationSec ?? 9999,
+          entry: c,
+        });
+      }
+    }
+
+    if (sortBy === 'title-asc') rows.sort((a, b) => a.title.localeCompare(b.title));
+    else if (sortBy === 'grade-asc') rows.sort((a, b) => a.gradeNum - b.gradeNum);
+    else if (sortBy === 'grade-desc') rows.sort((a, b) => b.gradeNum - a.gradeNum);
+    else if (sortBy === 'dur-asc') rows.sort((a, b) => a.durationSec - b.durationSec);
+    else {
+      const orderMap = new Map(effectiveFavIds.map((id, idx) => [id, idx]));
+      rows.sort((a, b) => (orderMap.get(a.id) ?? 9999) - (orderMap.get(b.id) ?? 9999));
+    }
+    return rows;
+  }, [filteredMySongs, filteredCatalog, favSet, savedIds, sortBy, effectiveFavIds]);
+
+  const totalItems =
+    activeTab === 'my'
+      ? filteredMySongs.length
+      : activeTab === 'catalog'
+        ? filteredCatalog.length
+        : filteredFavorites.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
   const safePage = Math.min(page, totalPages);
   const pageStart = (safePage - 1) * PAGE_SIZE;
   const pagedMySongs = filteredMySongs.slice(pageStart, pageStart + PAGE_SIZE);
   const pagedCatalog = filteredCatalog.slice(pageStart, pageStart + PAGE_SIZE);
-
-  const savedIds = useMemo(() => new Set(songs.map((s) => s.id)), [songs]);
+  const pagedFavorites = filteredFavorites.slice(pageStart, pageStart + PAGE_SIZE);
 
   const visibleGenres = showAllGenres
     ? MUSESCORE_GENRES
@@ -644,14 +751,14 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
 
           {/* Segmented Tab Bar inside Hero */}
           <div className="flex flex-wrap items-center justify-between gap-3 mt-5">
-            <div className="flex items-center gap-1 bg-black/30 p-1 rounded-full border border-white/15">
+            <div className="flex flex-wrap items-center gap-1 bg-black/30 p-1 rounded-2xl sm:rounded-full border border-white/15">
               <button
                 type="button"
                 onClick={() => {
                   setActiveTab('my');
                   setPage(1);
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
                   activeTab === 'my'
                     ? 'bg-white text-[#14151c] shadow-sm'
                     : 'text-white/85 hover:text-white'
@@ -666,7 +773,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                   setActiveTab('catalog');
                   setPage(1);
                 }}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
                   activeTab === 'catalog'
                     ? 'bg-white text-[#14151c] shadow-sm'
                     : 'text-white/85 hover:text-white'
@@ -676,6 +783,27 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 {isVi
                   ? `Kho Nhạc Offline (${catalogEntries.length.toLocaleString()})`
                   : `Public Domain (${catalogEntries.length.toLocaleString()})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('favorites');
+                  setPage(1);
+                }}
+                className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
+                  activeTab === 'favorites'
+                    ? 'bg-white text-[#14151c] shadow-sm'
+                    : 'text-white/85 hover:text-white'
+                }`}
+              >
+                <Heart
+                  className={`w-3.5 h-3.5 ${
+                    validFavCount > 0 || activeTab === 'favorites'
+                      ? 'fill-rose-500 text-rose-500'
+                      : ''
+                  }`}
+                />
+                {isVi ? `Yêu thích (${validFavCount})` : `Favorites (${validFavCount})`}
               </button>
             </div>
           </div>
@@ -959,16 +1087,35 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                           </div>
                         </div>
 
-                        {songs.length > 1 && (
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => void onDeleteSong(s.id)}
-                            aria-label={`Delete ${s.title}`}
-                            className="p-1.5 rounded-lg text-[#888d9c] hover:text-[#d4545a] hover:bg-[#fbe6e7]"
+                            onClick={() => handleHeartClick(s.id)}
+                            aria-label={
+                              favSet.has(s.id)
+                                ? `Remove ${s.title} from favorites`
+                                : `Add ${s.title} to favorites`
+                            }
+                            className={`p-1.5 rounded-lg transition ${
+                              favSet.has(s.id)
+                                ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
+                                : 'text-[#888d9c] hover:text-rose-500 hover:bg-rose-50'
+                            }`}
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Heart className={`w-4 h-4 ${favSet.has(s.id) ? 'fill-current' : ''}`} />
                           </button>
-                        )}
+
+                          {songs.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => void onDeleteSong(s.id)}
+                              aria-label={`Delete ${s.title}`}
+                              className="p-1.5 rounded-lg text-[#888d9c] hover:text-[#d4545a] hover:bg-[#fbe6e7]"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e7e3d9]">
@@ -1008,37 +1155,56 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                       key={entry.id}
                       className="paper-card rounded-2xl p-4 flex flex-col justify-between gap-3"
                     >
-                      <div className="space-y-1">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.cls}`}>
-                            {isVi ? badge.labelVi : badge.labelEn} · {entry.grade}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
-                            {entry.genre}
-                          </span>
-                          <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
-                            {entry.keyLabel}
-                          </span>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.cls}`}>
+                              {isVi ? badge.labelVi : badge.labelEn} · {entry.grade}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                              {entry.genre}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                              {entry.keyLabel}
+                            </span>
+                          </div>
+                          <h3 className="font-bold text-base text-[#14151c] leading-snug pt-0.5">
+                            {entry.title}
+                          </h3>
+                          <div className="text-xs text-[#4a4f5e] flex flex-wrap items-center gap-1.5">
+                            <span className="truncate">{entry.composer}</span>
+                            <span>·</span>
+                            <span className="font-mono uppercase text-[10px]">
+                              {entry.format === 'mid' ? 'MIDI' : 'MusicXML'}
+                            </span>
+                            {formatDuration(entry.durationSec) && (
+                              <>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#14151c]">
+                                  <Clock className="w-3 h-3 text-[#4f46e5]" />
+                                  {formatDuration(entry.durationSec)}
+                                </span>
+                              </>
+                            )}
+                          </div>
                         </div>
-                        <h3 className="font-bold text-base text-[#14151c] leading-snug pt-0.5">
-                          {entry.title}
-                        </h3>
-                        <div className="text-xs text-[#4a4f5e] flex flex-wrap items-center gap-1.5">
-                          <span className="truncate">{entry.composer}</span>
-                          <span>·</span>
-                          <span className="font-mono uppercase text-[10px]">
-                            {entry.format === 'mid' ? 'MIDI' : 'MusicXML'}
-                          </span>
-                          {formatDuration(entry.durationSec) && (
-                            <>
-                              <span>·</span>
-                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#14151c]">
-                                <Clock className="w-3 h-3 text-[#4f46e5]" />
-                                {formatDuration(entry.durationSec)}
-                              </span>
-                            </>
-                          )}
-                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleHeartClick(entry.id)}
+                          aria-label={
+                            favSet.has(entry.id)
+                              ? `Remove ${entry.title} from favorites`
+                              : `Add ${entry.title} to favorites`
+                          }
+                          className={`p-1.5 rounded-lg shrink-0 transition ${
+                            favSet.has(entry.id)
+                              ? 'text-rose-600 bg-rose-50 hover:bg-rose-100'
+                              : 'text-[#888d9c] hover:text-rose-500 hover:bg-rose-50'
+                          }`}
+                        >
+                          <Heart className={`w-4 h-4 ${favSet.has(entry.id) ? 'fill-current' : ''}`} />
+                        </button>
                       </div>
 
                       <div className="flex items-center justify-between pt-2 border-t border-[#e7e3d9]">
@@ -1077,21 +1243,206 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </div>
             )}
 
+            {/* FAVORITES UNIFIED GRID */}
+            {activeTab === 'favorites' && pagedFavorites.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                {pagedFavorites.map((item) => {
+                  if (item.kind === 'my') {
+                    const s = item.song;
+                    const active = s.id === currentSongId;
+                    const diff = s.difficulty ?? 'beginner';
+                    const badge = DIFF_BADGE[diff];
+                    return (
+                      <div
+                        key={s.id}
+                        className={`paper-card rounded-2xl p-4 flex flex-col justify-between gap-3 transition ${
+                          active ? 'ring-2 ring-[#4f46e5]' : 'hover:border-[#b9b2a4]'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.cls}`}>
+                                {isVi ? badge.labelVi : badge.labelEn} · {s.grade ?? 'Grade 1'}
+                              </span>
+                              <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                                {s.genre}
+                              </span>
+                              {s.detectedKey && (
+                                <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                                  {s.detectedKey.label}
+                                </span>
+                              )}
+                            </div>
+                            <h3 className="font-bold text-base text-[#14151c] truncate mt-1.5">
+                              {s.title}
+                            </h3>
+                            <div className="text-xs text-[#4a4f5e] mt-0.5 flex flex-wrap items-center gap-2">
+                              {formatDuration(s.durationSec) && (
+                                <>
+                                  <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#14151c]">
+                                    <Clock className="w-3 h-3 text-[#4f46e5]" />
+                                    {formatDuration(s.durationSec)}
+                                  </span>
+                                  <span>·</span>
+                                </>
+                              )}
+                              <span>
+                                {s.measures.length} {isVi ? 'ô nhịp' : 'bars'}
+                              </span>
+                              <span>·</span>
+                              <span className="font-mono">{Math.round(s.defaultBpm)} BPM</span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => handleHeartClick(s.id)}
+                            aria-label={`Remove ${s.title} from favorites`}
+                            className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 shrink-0 transition"
+                          >
+                            <Heart className="w-4 h-4 fill-current" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#e7e3d9]">
+                          <button
+                            type="button"
+                            onClick={() => onArrangeSong(s)}
+                            className="px-3 py-1.5 rounded-full bg-[#eceefe] hover:bg-[#dfe2fd] text-[#4f46e5] text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                          >
+                            <Sparkles className="w-3.5 h-3.5" />
+                            {isVi ? 'Đệm Hát' : 'Arrange'}
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onSelectSong(s)}
+                            className="px-4 py-1.5 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                          >
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                            {isVi ? 'Tập ngay' : 'Practice'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  const entry = item.entry;
+                  const badge = DIFF_BADGE[entry.difficulty];
+                  const isDownloading = downloadingId === entry.id;
+                  return (
+                    <div
+                      key={entry.id}
+                      className="paper-card rounded-2xl p-4 flex flex-col justify-between gap-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-1 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.cls}`}>
+                              {isVi ? badge.labelVi : badge.labelEn} · {entry.grade}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                              {entry.genre}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#f3f0e8] text-[#4a4f5e] text-[10px] font-semibold">
+                              {entry.keyLabel}
+                            </span>
+                          </div>
+                          <h3 className="font-bold text-base text-[#14151c] leading-snug pt-0.5">
+                            {entry.title}
+                          </h3>
+                          <div className="text-xs text-[#4a4f5e] flex flex-wrap items-center gap-1.5">
+                            <span className="truncate">{entry.composer}</span>
+                            <span>·</span>
+                            <span className="font-mono uppercase text-[10px]">
+                              {entry.format === 'mid' ? 'MIDI' : 'MusicXML'}
+                            </span>
+                            {formatDuration(entry.durationSec) && (
+                              <>
+                                <span>·</span>
+                                <span className="inline-flex items-center gap-1 font-mono font-semibold text-[#14151c]">
+                                  <Clock className="w-3 h-3 text-[#4f46e5]" />
+                                  {formatDuration(entry.durationSec)}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleHeartClick(entry.id)}
+                          aria-label={`Remove ${entry.title} from favorites`}
+                          className="p-1.5 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 shrink-0 transition"
+                        >
+                          <Heart className="w-4 h-4 fill-current" />
+                        </button>
+                      </div>
+
+                      <div className="flex items-center justify-between pt-2 border-t border-[#e7e3d9]">
+                        <span className="text-[11px] text-[#2f9e6c] font-semibold">
+                          {isVi ? '✓ Sẵn có Offline' : '✓ Built-in Offline'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={Boolean(downloadingId)}
+                          onClick={() => void handleOpenCatalogEntry(entry)}
+                          className="px-4 py-1.5 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] disabled:opacity-50 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition"
+                        >
+                          {isDownloading ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Play className="w-3.5 h-3.5 fill-current" />
+                          )}
+                          {isDownloading
+                            ? isVi
+                              ? 'Đang mở...'
+                              : 'Opening...'
+                            : isVi
+                              ? 'Tập ngay'
+                              : 'Practice'}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
             {/* Empty State */}
             {totalItems === 0 && (
               <div className="paper-card rounded-2xl p-8 text-center space-y-2">
-                <Music className="w-8 h-8 text-[#888d9c] mx-auto" />
-                <div className="font-semibold text-sm text-[#14151c]">
-                  {isVi ? 'Không tìm thấy bản nhạc phù hợp với bộ lọc' : 'No scores match your filters'}
-                </div>
-                {hasActiveFilters && (
-                  <button
-                    type="button"
-                    onClick={resetFilters}
-                    className="px-3.5 py-1.5 rounded-full bg-[#eceefe] text-[#4f46e5] text-xs font-semibold"
-                  >
-                    {isVi ? 'Xóa toàn bộ bộ lọc' : 'Clear all filters'}
-                  </button>
+                {activeTab === 'favorites' && !hasActiveFilters ? (
+                  <>
+                    <Heart className="w-8 h-8 text-rose-400 mx-auto" />
+                    <div className="font-semibold text-sm text-[#14151c]">
+                      {isVi ? 'Chưa có bản nhạc yêu thích nào' : 'No favorite scores yet'}
+                    </div>
+                    <p className="text-xs text-[#4a4f5e] max-w-md mx-auto">
+                      {isVi
+                        ? 'Nhấn biểu tượng trái tim ♥ ở góc phải bất kỳ bản nhạc nào trong Thư viện của tôi hoặc Kho 10.521 bài Offline để lưu vào đây.'
+                        : 'Tap the ♥ heart icon on any score in My Library or the 10,521-song Public Domain catalog to save it here.'}
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <Music className="w-8 h-8 text-[#888d9c] mx-auto" />
+                    <div className="font-semibold text-sm text-[#14151c]">
+                      {isVi
+                        ? 'Không tìm thấy bản nhạc phù hợp với bộ lọc'
+                        : 'No scores match your filters'}
+                    </div>
+                    {hasActiveFilters && (
+                      <button
+                        type="button"
+                        onClick={resetFilters}
+                        className="px-3.5 py-1.5 rounded-full bg-[#eceefe] text-[#4f46e5] text-xs font-semibold"
+                      >
+                        {isVi ? 'Xóa toàn bộ bộ lọc' : 'Clear all filters'}
+                      </button>
+                    )}
+                  </>
                 )}
               </div>
             )}

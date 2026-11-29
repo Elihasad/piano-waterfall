@@ -1,4 +1,4 @@
-const CACHE_NAME = 'piano-waterfall-v1.3.32';
+const CACHE_NAME = 'piano-waterfall-v1.3.33';
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

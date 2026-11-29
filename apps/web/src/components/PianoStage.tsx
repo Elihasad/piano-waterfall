@@ -21,6 +21,7 @@ interface PianoStageProps {
   effectsEnabled: boolean;
   fullKeyboard: boolean;
   externalPressedMidis: Set<number>;
+  onUserNotePlayed?: () => void;
   onSnapshotTick: (snapshot: PlaybackSnapshot) => void;
 }
 
@@ -41,6 +42,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   effectsEnabled,
   fullKeyboard,
   externalPressedMidis,
+  onUserNotePlayed,
   onSnapshotTick,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -220,6 +222,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
         void player.unlock();
         player.playNote(midi, 1.0, 0.85);
         clock.handleUserNoteOn(midi);
+        onUserNotePlayed?.();
         onSnapshotTick(clock.getSnapshot());
       }
       return;
