@@ -3,6 +3,19 @@ import { resolveEffectiveHand } from '../core/parsers/handSeparation';
 import type { HandControlState, HandSplitMode, NoteEvent, PracticeMode, Song } from '../core/types';
 import type { NotePlayer } from './pianoSynth';
 
+export type HitJudgment = 'perfect' | 'good' | 'miss';
+
+export interface PracticeScoreState {
+  perfect: number;
+  good: number;
+  miss: number;
+  combo: number;
+  maxCombo: number;
+  accuracyPct: number;
+  lastJudgment: HitJudgment | null;
+  lastJudgmentSeq: number;
+}
+
 export interface PlaybackSnapshot {
   isPlaying: boolean;
   currentTimeSec: number;
@@ -12,10 +25,15 @@ export interface PlaybackSnapshot {
   loopStartMeasure: number;
   loopEndMeasure: number;
   metronomeEnabled: boolean;
+  countInEnabled: boolean;
+  countInBeat: number | null;
   practiceMode: PracticeMode;
   waitingMidis: number[];
   hands: HandControlState;
+  leftHandVolume: number;
+  rightHandVolume: number;
   activeNotes: NoteEvent[];
+  score: PracticeScoreState;
 }
 
 export class PlaybackClock {
@@ -29,7 +47,8 @@ export class PlaybackClock {
   private loopStartMeasure = 1;
   private loopEndMeasure = 1;
   private metronomeEnabled = false;
-  private lastMetronomeBeatIdx = -1;
+  private countInEnabled = false;
+  private lastMetronomeBeatIdx = -999;
   private practiceMode: PracticeMode = 'listen';
   private waitingMidis = new Set<number>();
   private satisfiedWaitTimeSec = -1;
@@ -38,42 +57,91 @@ export class PlaybackClock {
     left: { audio: true, visual: true },
     right: { audio: true, visual: true },
   };
+  private leftHandVolume = 1.0;
+  private rightHandVolume = 1.0;
   private handSplitMode: HandSplitMode = 'auto';
   private cursorTimeSec: number | null = null;
   private audioCursorSec: number | null = null;
   private leadInSec = 0;
+  private judgedNoteIds = new Set<string>();
+  private currentWaitHadMiss = false;
+  private scorePerfect = 0;
+  private scoreGood = 0;
+  private scoreMiss = 0;
+  private scoreCombo = 0;
+  private scoreMaxCombo = 0;
+  private lastJudgment: HitJudgment | null = null;
+  private lastJudgmentSeq = 0;
   private static readonly AUDIO_LOOKAHEAD_REAL_SEC = 0.35;
 
   constructor(player: NotePlayer) {
     this.player = player;
   }
 
+  private computeStartLeadInSec(song: Song | null = this.song): number {
+    if (this.leadInSec <= 0) return 0;
+    if (this.countInEnabled && song) {
+      const beats = song.measures[0]?.beats || 4;
+      const beatType = song.measures[0]?.beatType || 4;
+      const secPerBeat = (60 / Math.max(30, song.defaultBpm)) * (4 / beatType);
+      return Math.max(1.2, Math.min(4.8, beats * secPerBeat));
+    }
+    return this.leadInSec;
+  }
+
+  resetScore(): void {
+    this.judgedNoteIds.clear();
+    this.currentWaitHadMiss = false;
+    this.scorePerfect = 0;
+    this.scoreGood = 0;
+    this.scoreMiss = 0;
+    this.scoreCombo = 0;
+    this.scoreMaxCombo = 0;
+    this.lastJudgment = null;
+  }
+
   setLeadInSec(sec: number): void {
     this.leadInSec = Math.max(0, Math.min(5, sec));
+  }
+
+  setCountIn(enabled: boolean): void {
+    this.countInEnabled = enabled;
+    this.lastMetronomeBeatIdx = -999;
+    if (!this.isPlaying && this.currentTimeSec < 0 && this.song) {
+      this.currentTimeSec = -this.computeStartLeadInSec(this.song);
+    }
+  }
+
+  setHandVolumes(leftVol: number, rightVol: number): void {
+    this.leftHandVolume = Math.max(0, Math.min(1.4, leftVol));
+    this.rightHandVolume = Math.max(0, Math.min(1.4, rightVol));
   }
 
   loadSong(song: Song): void {
     this.player.stopAll();
     this.song = song;
     this.isPlaying = false;
-    this.currentTimeSec = -this.leadInSec;
+    this.currentTimeSec = -this.computeStartLeadInSec(song);
     this.cursorTimeSec = null;
     this.audioCursorSec = null;
-    this.lastMetronomeBeatIdx = -1;
+    this.lastMetronomeBeatIdx = -999;
     this.waitingMidis.clear();
     this.satisfiedWaitTimeSec = -1;
     this.loopEnabled = false;
     this.loopStartMeasure = 1;
     this.loopEndMeasure = Math.min(4, Math.max(1, song.measures.length));
+    this.resetScore();
   }
 
   play(): void {
     if (!this.song) return;
     if (this.currentTimeSec >= this.song.durationSec) {
-      this.currentTimeSec = -this.leadInSec;
+      this.currentTimeSec = -this.computeStartLeadInSec(this.song);
       this.cursorTimeSec = null;
       this.audioCursorSec = null;
       this.satisfiedWaitTimeSec = -1;
+      this.lastMetronomeBeatIdx = -999;
+      this.resetScore();
     } else {
       this.audioCursorSec = this.currentTimeSec - 0.0001;
     }
@@ -99,11 +167,13 @@ export class PlaybackClock {
     this.player.stopAll();
     this.waitingMidis.clear();
     this.satisfiedWaitTimeSec = -1;
+    this.lastMetronomeBeatIdx = -999;
+    this.resetScore();
     if (this.loopEnabled && this.song) {
       const { startSec } = this.getLoopBounds();
       this.currentTimeSec = startSec;
     } else {
-      this.currentTimeSec = -this.leadInSec;
+      this.currentTimeSec = -this.computeStartLeadInSec(this.song);
     }
     this.cursorTimeSec = null;
     this.audioCursorSec = null;
@@ -200,28 +270,87 @@ export class PlaybackClock {
 
   setMetronome(enabled: boolean): void {
     this.metronomeEnabled = enabled;
-    this.lastMetronomeBeatIdx = -1;
+    this.lastMetronomeBeatIdx = -999;
+  }
+
+  private recordJudgment(kind: HitJudgment): void {
+    if (kind === 'perfect') {
+      this.scorePerfect++;
+      this.scoreCombo++;
+    } else if (kind === 'good') {
+      this.scoreGood++;
+      this.scoreCombo++;
+    } else {
+      this.scoreMiss++;
+      this.scoreCombo = 0;
+    }
+    if (this.scoreCombo > this.scoreMaxCombo) {
+      this.scoreMaxCombo = this.scoreCombo;
+    }
+    this.lastJudgment = kind;
+    this.lastJudgmentSeq++;
+  }
+
+  handleUserNoteOn(midi: number): void {
+    const clamped = clampMidi(midi);
+    const wasAlreadyHeld = this.heldUserMidis.has(clamped);
+    this.heldUserMidis.add(clamped);
+
+    if (this.waitingMidis.size > 0) {
+      if (this.waitingMidis.has(clamped)) {
+        this.waitingMidis.delete(clamped);
+        this.recordJudgment(this.currentWaitHadMiss ? 'good' : 'perfect');
+        if (this.waitingMidis.size === 0) {
+          this.currentWaitHadMiss = false;
+          this.satisfiedWaitTimeSec = this.currentTimeSec;
+          this.cursorTimeSec = this.currentTimeSec + 0.0001;
+        }
+      } else if (!wasAlreadyHeld) {
+        this.currentWaitHadMiss = true;
+        this.recordJudgment('miss');
+      }
+      return;
+    }
+
+    // Play-along live timing judgment when playing in Listen mode
+    if (this.song && this.isPlaying && !wasAlreadyHeld && this.currentTimeSec >= -0.3) {
+      let bestNote: NoteEvent | null = null;
+      let bestAbsDt = Infinity;
+      const windowSec = 0.28 * Math.max(0.6, this.speedRatio);
+      for (const note of this.song.notes) {
+        if (note.startTimeSec > this.currentTimeSec + windowSec) break;
+        if (note.startTimeSec < this.currentTimeSec - windowSec) continue;
+        if (this.judgedNoteIds.has(note.id)) continue;
+        const effectiveHand = resolveEffectiveHand(note, this.handSplitMode);
+        const visible =
+          effectiveHand === 'left' ? this.hands.left.visual : this.hands.right.visual;
+        if (!visible) continue;
+        if (clampMidi(note.midi + this.transpose) !== clamped) continue;
+        const absDt = Math.abs(note.startTimeSec - this.currentTimeSec);
+        if (absDt < bestAbsDt) {
+          bestAbsDt = absDt;
+          bestNote = note;
+        }
+      }
+
+      if (bestNote) {
+        this.judgedNoteIds.add(bestNote.id);
+        const realDt = bestAbsDt / Math.max(0.25, this.speedRatio);
+        this.recordJudgment(realDt <= 0.1 ? 'perfect' : 'good');
+      } else if (this.scorePerfect + this.scoreGood > 0) {
+        this.recordJudgment('miss');
+      }
+    }
   }
 
   setPracticeMode(mode: PracticeMode): void {
     this.practiceMode = mode;
     this.waitingMidis.clear();
+    this.currentWaitHadMiss = false;
     this.satisfiedWaitTimeSec = -1;
     if (this.isPlaying) {
       this.player.stopAll();
       this.audioCursorSec = this.currentTimeSec;
-    }
-  }
-
-  handleUserNoteOn(midi: number): void {
-    const clamped = clampMidi(midi);
-    this.heldUserMidis.add(clamped);
-    if (this.waitingMidis.has(clamped)) {
-      this.waitingMidis.delete(clamped);
-      if (this.waitingMidis.size === 0) {
-        this.satisfiedWaitTimeSec = this.currentTimeSec;
-        this.cursorTimeSec = this.currentTimeSec + 0.0001;
-      }
     }
   }
 
@@ -254,6 +383,9 @@ export class PlaybackClock {
       const handAudioEnabled =
         effectiveHand === 'left' ? this.hands.left.audio : this.hands.right.audio;
       if (!handAudioEnabled) continue;
+      const handGain =
+        effectiveHand === 'left' ? this.leftHandVolume : this.rightHandVolume;
+      if (handGain <= 0.005) continue;
 
       const pitchedMidi = clampMidi(note.midi + this.transpose);
       const scaledDuration = (note.sustainSec ?? note.durationSec) / this.speedRatio;
@@ -261,7 +393,13 @@ export class PlaybackClock {
         audioNow !== undefined && refSongTimeSec !== undefined
           ? audioNow + Math.max(0, (note.startTimeSec - refSongTimeSec) / this.speedRatio)
           : undefined;
-      this.player.playNote(pitchedMidi, scaledDuration, note.velocity, startAtAudioTime);
+      this.player.playNote(
+        pitchedMidi,
+        scaledDuration,
+        note.velocity,
+        startAtAudioTime,
+        handGain,
+      );
     }
   }
 
@@ -387,13 +525,26 @@ export class PlaybackClock {
       this.audioCursorSec = Math.max(this.audioCursorSec ?? startWindow, nextTime);
     }
 
-    if (this.metronomeEnabled && this.song && this.player.playMetronomeClick) {
-      const secPerBeat = 60 / Math.max(30, this.song.defaultBpm);
+    if (this.song && this.player.playMetronomeClick) {
       const beatsPerMeasure = this.song.measures[0]?.beats || 4;
-      const beatIdx = Math.floor(nextTime / secPerBeat);
-      if (beatIdx !== this.lastMetronomeBeatIdx && beatIdx >= 0) {
-        this.lastMetronomeBeatIdx = beatIdx;
-        this.player.playMetronomeClick(beatIdx % beatsPerMeasure === 0, audioNow ?? undefined);
+      const beatType = this.song.measures[0]?.beatType || 4;
+      const secPerBeat = (60 / Math.max(30, this.song.defaultBpm)) * (4 / beatType);
+
+      if (nextTime < 0 && this.countInEnabled) {
+        const negBeatIdx = Math.floor(nextTime / secPerBeat);
+        if (negBeatIdx !== this.lastMetronomeBeatIdx && negBeatIdx >= -beatsPerMeasure) {
+          this.lastMetronomeBeatIdx = negBeatIdx;
+          this.player.playMetronomeClick(
+            negBeatIdx === -beatsPerMeasure,
+            audioNow ?? undefined,
+          );
+        }
+      } else if (nextTime >= 0 && this.metronomeEnabled) {
+        const beatIdx = Math.floor(nextTime / secPerBeat);
+        if (beatIdx !== this.lastMetronomeBeatIdx && beatIdx >= 0) {
+          this.lastMetronomeBeatIdx = beatIdx;
+          this.player.playMetronomeClick(beatIdx % beatsPerMeasure === 0, audioNow ?? undefined);
+        }
       }
     }
 
@@ -427,6 +578,21 @@ export class PlaybackClock {
       }
     }
 
+    let countInBeat: number | null = null;
+    if (this.song && this.isPlaying && this.currentTimeSec < -0.02 && this.countInEnabled) {
+      const beatsPerMeasure = this.song.measures[0]?.beats || 4;
+      const beatType = this.song.measures[0]?.beatType || 4;
+      const secPerBeat = (60 / Math.max(30, this.song.defaultBpm)) * (4 / beatType);
+      const negBeatIdx = Math.floor(this.currentTimeSec / secPerBeat);
+      countInBeat = Math.max(1, Math.min(beatsPerMeasure, beatsPerMeasure + negBeatIdx + 1));
+    }
+
+    const totalAttempts = this.scorePerfect + this.scoreGood + this.scoreMiss;
+    const accuracyPct =
+      totalAttempts > 0
+        ? Math.round(((this.scorePerfect + this.scoreGood * 0.75) / totalAttempts) * 100)
+        : 100;
+
     return {
       isPlaying: this.isPlaying,
       currentTimeSec: this.currentTimeSec,
@@ -436,13 +602,27 @@ export class PlaybackClock {
       loopStartMeasure: this.loopStartMeasure,
       loopEndMeasure: this.loopEndMeasure,
       metronomeEnabled: this.metronomeEnabled,
+      countInEnabled: this.countInEnabled,
+      countInBeat,
       practiceMode: this.practiceMode,
       waitingMidis: Array.from(this.waitingMidis),
       hands: {
         left: { ...this.hands.left },
         right: { ...this.hands.right },
       },
+      leftHandVolume: this.leftHandVolume,
+      rightHandVolume: this.rightHandVolume,
       activeNotes,
+      score: {
+        perfect: this.scorePerfect,
+        good: this.scoreGood,
+        miss: this.scoreMiss,
+        combo: this.scoreCombo,
+        maxCombo: this.scoreMaxCombo,
+        accuracyPct,
+        lastJudgment: this.lastJudgment,
+        lastJudgmentSeq: this.lastJudgmentSeq,
+      },
     };
   }
 }

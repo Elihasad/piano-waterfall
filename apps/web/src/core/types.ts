@@ -6,7 +6,9 @@ export type KeyboardLabelMode = 'c-only' | 'all' | 'off';
 
 export type HandSplitMode = 'auto' | 'pitch' | 'swap';
 
-export type SourceFormat = 'musicxml' | 'midi' | 'pdf';
+export type NoteColorMode = 'hands' | 'pitch';
+
+export type SourceFormat = 'musicxml' | 'mscz' | 'midi' | 'pdf';
 
 export type Language = 'en' | 'vi';
 
@@ -131,6 +133,15 @@ export interface AppSettings {
   keyboardLabelMode: KeyboardLabelMode;
   leftHandColor: string;
   rightHandColor: string;
+  noteColorMode?: NoteColorMode;
+  showGrandStaff?: boolean;
+  leftHandVolume?: number;
+  rightHandVolume?: number;
+  reverbMix?: number;
+  stringsPadEnabled?: boolean;
+  stringsPadVolume?: number;
+  countInEnabled?: boolean;
+  midiRemoteEnabled?: boolean;
   handSplitMode: HandSplitMode;
   qwertyPianoEnabled?: boolean;
   qwertyOctave?: number;

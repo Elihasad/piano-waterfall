@@ -1,10 +1,12 @@
 import { clampMidi, midiToNoteLabel } from '../core/noteNames';
 import { resolveEffectiveHand } from '../core/parsers/handSeparation';
+import { resolveNoteBarColor } from '../core/pitchColors';
 import type {
   Hand,
   HandControlState,
   HandSplitMode,
   KeyboardLabelMode,
+  NoteColorMode,
   NoteLabelMode,
   Song,
 } from '../core/types';
@@ -68,7 +70,9 @@ export interface WaterfallFrameParams {
   keyboardLabelMode?: KeyboardLabelMode;
   leftHandColor?: string;
   rightHandColor?: string;
+  noteColorMode?: NoteColorMode;
   handSplitMode?: HandSplitMode;
+  countInBeat?: number | null;
   effectsEnabled: boolean;
   loopEnabled: boolean;
   loopStartMeasure: number;
@@ -121,7 +125,9 @@ export function renderWaterfallFrame(
     keyboardLabelMode = showKeyLabels ? 'c-only' : 'off',
     leftHandColor = '#4ade80',
     rightHandColor = '#22d3ee',
+    noteColorMode = 'hands',
     handSplitMode = 'auto',
+    countInBeat = null,
     effectsEnabled,
     loopEnabled,
     loopStartMeasure,
@@ -190,18 +196,16 @@ export function renderWaterfallFrame(
   }
 
   // 5. Falling notes + active key tracking
-  const activeKeyHands = new Map<number, Hand>();
+  const activeKeyColors = new Map<number, string>();
   const windowStart = currentTimeSec - 0.05;
   const windowEnd = currentTimeSec + lookAheadSec + 0.2;
-
-  const leftBlackColor = darkenHex(leftHandColor, 0.56);
-  const rightBlackColor = darkenHex(rightHandColor, 0.56);
 
   // Draw white-key bars first, then black-key bars on top so black-key labels never get obscured
   const visibleNotes: Array<{
     note: Song['notes'][number];
     effectiveHand: Hand;
     pitchedMidi: number;
+    baseColor: string;
     keyRect: NonNullable<ReturnType<KeyboardLayout['byMidi']['get']>>;
     barTop: number;
     barBottom: number;
@@ -222,6 +226,14 @@ export function renderWaterfallFrame(
     const keyRect = layout.byMidi.get(pitchedMidi);
     if (!keyRect) continue;
 
+    const baseColor = resolveNoteBarColor(
+      pitchedMidi,
+      effectiveHand,
+      noteColorMode,
+      leftHandColor,
+      rightHandColor,
+    );
+
     const yBottom = waterfallHeight - (note.startTimeSec - currentTimeSec) * pxPerSec;
     const yTop = waterfallHeight - (noteEnd - currentTimeSec) * pxPerSec;
 
@@ -231,47 +243,51 @@ export function renderWaterfallFrame(
 
     const isHit = note.startTimeSec <= currentTimeSec && noteEnd > currentTimeSec;
     if (isHit) {
-      activeKeyHands.set(pitchedMidi, effectiveHand);
+      activeKeyColors.set(pitchedMidi, baseColor);
       if (effectsEnabled && isPlaying && particles.length < 180 && Math.random() < 0.45) {
-        const color = effectiveHand === 'left' ? leftHandColor : rightHandColor;
         particles.push({
           x: keyRect.x + keyRect.width / 2 + (Math.random() - 0.5) * keyRect.width * 0.6,
           y: waterfallHeight - 2,
           vx: (Math.random() - 0.5) * 2.2,
           vy: -(1.2 + Math.random() * 2.8),
           alpha: 0.95,
-          color,
+          color: baseColor,
           size: 1.5 + Math.random() * 2.5,
         });
       }
     }
 
     if (barHeight <= 1) continue;
-    visibleNotes.push({ note, effectiveHand, pitchedMidi, keyRect, barTop, barBottom, barHeight, isHit });
+    visibleNotes.push({
+      note,
+      effectiveHand,
+      pitchedMidi,
+      baseColor,
+      keyRect,
+      barTop,
+      barBottom,
+      barHeight,
+      isHit,
+    });
   }
 
   visibleNotes.sort((a, b) => Number(a.keyRect.isBlack) - Number(b.keyRect.isBlack));
 
   for (const item of visibleNotes) {
-    const { note, effectiveHand, pitchedMidi, keyRect, barTop, barBottom, barHeight, isHit } = item;
+    const { note, pitchedMidi, baseColor, keyRect, barTop, barBottom, barHeight, isHit } = item;
     const padX = keyRect.isBlack ? 0.5 : 1.5;
     const barX = keyRect.x + padX;
     const barW = Math.max(6, keyRect.width - padX * 2);
 
     const isWaiting = waitingMidis.has(pitchedMidi) && Math.abs(note.startTimeSec - currentTimeSec) < 0.08;
 
-    const fill =
-      effectiveHand === 'left'
-        ? keyRect.isBlack
-          ? leftBlackColor
-          : leftHandColor
-        : keyRect.isBlack
-          ? rightBlackColor
-          : rightHandColor;
+    const fill = keyRect.isBlack
+      ? darkenHex(baseColor, noteColorMode === 'pitch' ? 0.78 : 0.56)
+      : baseColor;
 
     ctx.save();
     if (effectsEnabled && (isHit || isWaiting)) {
-      ctx.shadowColor = isWaiting ? '#fbbf24' : effectiveHand === 'left' ? leftHandColor : rightHandColor;
+      ctx.shadowColor = isWaiting ? '#fbbf24' : baseColor;
       ctx.shadowBlur = isWaiting ? 18 : 14;
     }
     ctx.fillStyle = fill;
@@ -313,7 +329,7 @@ export function renderWaterfallFrame(
 
   // 6. Hit glow & rising spark particles
   if (effectsEnabled) {
-    for (const [midi, hand] of activeKeyHands.entries()) {
+    for (const [midi, activeColor] of activeKeyColors.entries()) {
       const keyRect = layout.byMidi.get(midi);
       if (!keyRect) continue;
       const cx = keyRect.x + keyRect.width / 2;
@@ -326,10 +342,7 @@ export function renderWaterfallFrame(
         keyRect.width * 1.1,
       );
       grad.addColorStop(0, 'rgba(255, 255, 255, 0.95)');
-      grad.addColorStop(
-        0.4,
-        hexToRgba(hand === 'left' ? leftHandColor : rightHandColor, 0.65),
-      );
+      grad.addColorStop(0.4, hexToRgba(activeColor, 0.65));
       grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = grad;
       ctx.fillRect(
@@ -358,24 +371,36 @@ export function renderWaterfallFrame(
     ctx.globalAlpha = 1;
   }
 
-  // 6b. Subtle lead-in countdown pill (when song starts with 2–3s preparation buffer)
+  // 6b. MuseScore-style Count-In / Lead-in Countdown Pill
   if (currentTimeSec < -0.05 && isPlaying) {
-    const remaining = Math.ceil(-currentTimeSec);
+    const displayNum = countInBeat ?? Math.ceil(-currentTimeSec);
+    const totalBeats = song.measures[0]?.beats || 4;
     ctx.save();
     const cx = width / 2;
-    const cy = Math.min(waterfallHeight * 0.42, waterfallHeight - 40);
-    ctx.fillStyle = 'rgba(15, 23, 42, 0.72)';
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
-    ctx.lineWidth = 1.5;
-    drawRoundedRect(ctx, cx - 34, cy - 26, 68, 52, 16);
+    const cy = Math.min(waterfallHeight * 0.42, waterfallHeight - 44);
+    const boxW = countInBeat !== null ? 92 : 68;
+    const boxH = countInBeat !== null ? 62 : 52;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+    ctx.strokeStyle =
+      countInBeat === 1 ? 'rgba(99, 102, 241, 0.85)' : 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = countInBeat === 1 ? 2.2 : 1.5;
+    drawRoundedRect(ctx, cx - boxW / 2, cy - boxH / 2, boxW, boxH, 16);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = '#f8fafc';
-    ctx.font = '700 28px system-ui, -apple-system, sans-serif';
+    if (countInBeat !== null) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '700 9px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'top';
+      ctx.fillText(`COUNT-IN · ${countInBeat}/${totalBeats}`, cx, cy - boxH / 2 + 7);
+    }
+
+    ctx.fillStyle = countInBeat === 1 ? '#a5b4fc' : '#f8fafc';
+    ctx.font = '800 28px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(remaining), cx, cy + 1);
+    ctx.fillText(String(displayNum), cx, countInBeat !== null ? cy + 7 : cy + 1);
     ctx.restore();
   }
 
@@ -389,7 +414,7 @@ export function renderWaterfallFrame(
 
   for (const key of layout.keys) {
     if (key.isBlack) continue;
-    const activeHand = activeKeyHands.get(key.midi);
+    const activeColor = activeKeyColors.get(key.midi);
     const manual = manualPressedMidis.has(key.midi);
     const waiting = waitingMidis.has(key.midi);
 
@@ -397,10 +422,8 @@ export function renderWaterfallFrame(
       ctx.fillStyle = '#a78bfa';
     } else if (waiting) {
       ctx.fillStyle = '#fde047';
-    } else if (activeHand === 'left') {
-      ctx.fillStyle = leftHandColor;
-    } else if (activeHand === 'right') {
-      ctx.fillStyle = rightHandColor;
+    } else if (activeColor) {
+      ctx.fillStyle = activeColor;
     } else {
       ctx.fillStyle = '#f8fafc';
     }
@@ -419,14 +442,14 @@ export function renderWaterfallFrame(
       ctx.font = `${isC ? '700' : '500'} ${fontSize}px system-ui, -apple-system, sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
-      ctx.fillStyle = activeHand || manual || waiting ? '#0f172a' : isC ? '#0f172a' : '#64748b';
+      ctx.fillStyle = activeColor || manual || waiting ? '#0f172a' : isC ? '#0f172a' : '#64748b';
       ctx.fillText(text, key.x + key.width / 2, key.height - 5, key.width - 1);
     }
   }
 
   for (const key of layout.keys) {
     if (!key.isBlack) continue;
-    const activeHand = activeKeyHands.get(key.midi);
+    const activeColor = activeKeyColors.get(key.midi);
     const manual = manualPressedMidis.has(key.midi);
     const waiting = waitingMidis.has(key.midi);
 
@@ -434,10 +457,8 @@ export function renderWaterfallFrame(
       ctx.fillStyle = '#7c3aed';
     } else if (waiting) {
       ctx.fillStyle = '#eab308';
-    } else if (activeHand === 'left') {
-      ctx.fillStyle = leftBlackColor;
-    } else if (activeHand === 'right') {
-      ctx.fillStyle = rightBlackColor;
+    } else if (activeColor) {
+      ctx.fillStyle = darkenHex(activeColor, noteColorMode === 'pitch' ? 0.78 : 0.56);
     } else {
       ctx.fillStyle = '#18181f';
     }

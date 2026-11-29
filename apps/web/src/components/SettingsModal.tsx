@@ -6,6 +6,7 @@ import type {
   HandSplitMode,
   KeyboardLabelMode,
   Language,
+  NoteColorMode,
   SoundPreset,
 } from '../core/types';
 
@@ -50,6 +51,16 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [qwertyPianoEnabled, setQwertyPianoEnabled] = useState(
     settings.qwertyPianoEnabled ?? true,
   );
+  const [noteColorMode, setNoteColorMode] = useState<NoteColorMode>(
+    settings.noteColorMode ?? 'hands',
+  );
+  const [countInEnabled, setCountInEnabled] = useState(settings.countInEnabled ?? true);
+  const [stringsPadEnabled, setStringsPadEnabled] = useState(
+    settings.stringsPadEnabled ?? false,
+  );
+  const [midiRemoteEnabled, setMidiRemoteEnabled] = useState(
+    settings.midiRemoteEnabled ?? false,
+  );
 
   const isVi = language === 'vi';
 
@@ -64,6 +75,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       showKeyLabels: keyboardLabelMode !== 'off',
       leftHandColor,
       rightHandColor,
+      noteColorMode,
+      countInEnabled,
+      stringsPadEnabled,
+      midiRemoteEnabled,
       handSplitMode,
       qwertyPianoEnabled,
     });
@@ -79,7 +94,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-[#e7e3d9]">
           <h2 className="display-serif text-base font-bold text-[#14151c]">
             {t(language, 'settingsTitle')}{' '}
-            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.33</span>
+            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.34</span>
           </h2>
           <button
             type="button"
@@ -237,6 +252,79 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={effectsEnabled}
                 onChange={(e) => setEffectsEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            {/* Note Color Mode: Hands vs 12-Pitch ColorNotes */}
+            <div className="space-y-1.5 pt-2 border-t border-[#e7e3d9]">
+              <div className="text-[11px] font-semibold text-[#4a4f5e]">
+                {isVi ? 'Chế độ màu thanh nhạc rơi' : 'Falling Note Color Mode'}
+              </div>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setNoteColorMode('hands')}
+                  className={`py-1.5 rounded-lg font-semibold border transition ${
+                    noteColorMode === 'hands'
+                      ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
+                      : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9]'
+                  }`}
+                >
+                  {isVi ? 'Theo Tay Trái / Phải' : 'Left / Right Hand'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNoteColorMode('pitch')}
+                  className={`py-1.5 rounded-lg font-semibold border transition ${
+                    noteColorMode === 'pitch'
+                      ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
+                      : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9]'
+                  }`}
+                >
+                  {isVi ? '12 Màu Nốt (ColorNotes)' : '12-Pitch Chroma'}
+                </button>
+              </div>
+            </div>
+
+            {/* Count-In & Warm Strings & MIDI Remote */}
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <span className="font-semibold text-[#14151c]">
+                {isVi ? 'Đếm nhịp vào bài (Count-In 1-2-3-4)' : 'Count-In click before bar 1'}
+              </span>
+              <input
+                type="checkbox"
+                checked={countInEnabled}
+                onChange={(e) => setCountInEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <span className="font-semibold text-[#14151c]">
+                {isVi ? 'Lớp đệm dàn dây ấm (Warm Strings Pad)' : 'Warm Strings Pad Layer'}
+              </span>
+              <input
+                type="checkbox"
+                checked={stringsPadEnabled}
+                onChange={(e) => setStringsPadEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <div>
+                <div className="font-semibold text-[#14151c]">
+                  {isVi ? 'Điều khiển rảnh tay từ đàn MIDI (MIDI Remote)' : 'MIDI Remote Control Keys'}
+                </div>
+                <div className="text-[10px] text-[#888d9c]">
+                  A0: Play/Pause · A#0: Restart · B0: Wait Mode
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={midiRemoteEnabled}
+                onChange={(e) => setMidiRemoteEnabled(e.target.checked)}
                 className="w-4 h-4 accent-[#4f46e5]"
               />
             </label>

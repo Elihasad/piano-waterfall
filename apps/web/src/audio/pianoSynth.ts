@@ -5,8 +5,16 @@ export interface NotePlayer {
   unlock(): Promise<void>;
   setPreset(preset: SoundPreset): void;
   getPreset(): SoundPreset;
+  setReverbMix?(mix: number): void;
+  setStringsPad?(enabled: boolean, volume?: number): void;
   getAudioTime?(): number | null;
-  playNote(midi: number, durationSec: number, velocity?: number, startAtAudioTime?: number): void;
+  playNote(
+    midi: number,
+    durationSec: number,
+    velocity?: number,
+    startAtAudioTime?: number,
+    gainMultiplier?: number,
+  ): void;
   playMetronomeClick?(accent: boolean, startAtAudioTime?: number): void;
   stopAll(): void;
 }
@@ -112,6 +120,9 @@ export class PianoSynth implements NotePlayer {
   private loadingStarted = false;
   private mutedByStop = false;
   private preset: SoundPreset = 'grand';
+  private reverbMix = 0.35;
+  private stringsPadEnabled = false;
+  private stringsPadVolume = 0.45;
   private lastChordTime = -1;
   private chordNoteCount = 0;
 
@@ -182,34 +193,51 @@ export class PianoSynth implements NotePlayer {
     if (!this.dryGain || !this.wetGain || !this.lowShelf || !this.midPresence || !this.highShelf) {
       return;
     }
+    let baseDry = 0.86;
+    let baseWet = 0.34;
     if (this.preset === 'grand') {
       // Steinway Concert Grand: warm resonant soundboard, lush concert hall air
-      this.dryGain.gain.value = 0.86;
-      this.wetGain.gain.value = 0.34;
+      baseDry = 0.86;
+      baseWet = 0.34;
       this.lowShelf.gain.value = 2.2;
       this.midPresence.gain.value = 0.6;
       this.highShelf.gain.value = 1.2;
     } else if (this.preset === 'studio') {
       // Yamaha C5 Studio: focused close-mic punch & sparkle
-      this.dryGain.gain.value = 0.96;
-      this.wetGain.gain.value = 0.13;
+      baseDry = 0.96;
+      baseWet = 0.14;
       this.lowShelf.gain.value = 0.8;
       this.midPresence.gain.value = 1.6;
       this.highShelf.gain.value = 2.0;
     } else if (this.preset === 'bright') {
       // Felt Soft Piano: intimate warm wood, silky softened highs, cozy room reverb
-      this.dryGain.gain.value = 0.82;
-      this.wetGain.gain.value = 0.38;
+      baseDry = 0.82;
+      baseWet = 0.38;
       this.lowShelf.gain.value = 3.2;
       this.midPresence.gain.value = -1.5;
       this.highShelf.gain.value = -4.5;
     } else {
       // Rhodes Mk1 Electric Piano
-      this.dryGain.gain.value = 0.88;
-      this.wetGain.gain.value = 0.28;
+      baseDry = 0.88;
+      baseWet = 0.28;
       this.lowShelf.gain.value = 2.0;
       this.midPresence.gain.value = 0.5;
       this.highShelf.gain.value = 1.8;
+    }
+    const wetScale = Math.max(0, Math.min(2.4, this.reverbMix / 0.35));
+    this.wetGain.gain.value = Math.min(0.85, baseWet * wetScale);
+    this.dryGain.gain.value = Math.max(0.62, Math.min(1.0, baseDry * (1.06 - this.reverbMix * 0.18)));
+  }
+
+  setReverbMix(mix: number): void {
+    this.reverbMix = Math.max(0, Math.min(1, mix));
+    this.applyPresetRouting();
+  }
+
+  setStringsPad(enabled: boolean, volume?: number): void {
+    this.stringsPadEnabled = enabled;
+    if (volume !== undefined) {
+      this.stringsPadVolume = Math.max(0, Math.min(1, volume));
     }
   }
 
@@ -376,7 +404,11 @@ export class PianoSynth implements NotePlayer {
     durationSec: number,
     velocity = 0.8,
     startAtAudioTime?: number,
+    gainMultiplier = 1,
   ): void {
+    const safeGainMult = Math.max(0, Math.min(1.4, gainMultiplier));
+    if (safeGainMult <= 0.002) return;
+
     const ctx = this.ensureContext();
     if (!ctx || !this.lowShelf) return;
     if (ctx.state === 'suspended') {
@@ -423,9 +455,27 @@ export class PianoSynth implements NotePlayer {
       Math.min(0.98, Math.pow(rawVel, 1.15) * (0.97 + Math.random() * 0.05)),
     );
 
+    // Optional Warm Chamber Strings Pad layer (blooms gently on sustained harmony/melody notes)
+    if (
+      this.stringsPadEnabled &&
+      this.stringsPadVolume > 0.01 &&
+      holdDur >= 0.28 &&
+      clamped >= 36 &&
+      clamped <= 79 &&
+      this.voices.length < MAX_POLYPHONY - 8
+    ) {
+      this.playWarmStringsLayer(
+        ctx,
+        clamped,
+        now,
+        holdDur,
+        expressiveVel * this.stringsPadVolume * safeGainMult,
+      );
+    }
+
     // 1. Rhodes Mk1 Electric Piano
     if (this.preset === 'electric') {
-      this.playElectricPiano(ctx, clamped, now, holdDur, expressiveVel);
+      this.playElectricPiano(ctx, clamped, now, holdDur, expressiveVel * safeGainMult);
       return;
     }
 
@@ -436,13 +486,22 @@ export class PianoSynth implements NotePlayer {
         for (const pick of picks) {
           const sample = this.findClosestInMap(this.steinwayLayers[pick.layer], clamped);
           if (sample) {
-            this.playSampledPiano(ctx, sample.buffer, sample.baseMidi, clamped, now, holdDur, expressiveVel * pick.gainWeight, {
-              baseRelease: 0.95,
-              attackSec: 0.0025,
-              cutoffMin: 2400,
-              cutoffMax: 17500,
-              gainScale: 1.05,
-            });
+            this.playSampledPiano(
+              ctx,
+              sample.buffer,
+              sample.baseMidi,
+              clamped,
+              now,
+              holdDur,
+              expressiveVel,
+              {
+                baseRelease: 0.95,
+                attackSec: 0.0025,
+                cutoffMin: 2400,
+                cutoffMax: 17500,
+                gainScale: 1.05 * pick.gainWeight * safeGainMult,
+              },
+            );
           }
         }
         return;
@@ -461,7 +520,7 @@ export class PianoSynth implements NotePlayer {
           attackSec: 0.008,
           cutoffMin: 850,
           cutoffMax: 4400,
-          gainScale: 1.08,
+          gainScale: 1.08 * safeGainMult,
         });
         return;
       }
@@ -475,7 +534,7 @@ export class PianoSynth implements NotePlayer {
         attackSec: 0.0025,
         cutoffMin: 1400,
         cutoffMax: 16500,
-        gainScale: 0.96,
+        gainScale: 0.96 * safeGainMult,
       });
       return;
     }
@@ -488,12 +547,82 @@ export class PianoSynth implements NotePlayer {
         attackSec: 0.003,
         cutoffMin: 2000,
         cutoffMax: 16500,
-        gainScale: 1.0,
+        gainScale: 1.0 * safeGainMult,
       });
       return;
     }
 
-    this.playFallbackSynth(ctx, clamped, now, holdDur, expressiveVel);
+    this.playFallbackSynth(ctx, clamped, now, holdDur, expressiveVel * safeGainMult);
+  }
+
+  private playWarmStringsLayer(
+    ctx: AudioContext,
+    midi: number,
+    now: number,
+    holdDur: number,
+    amp: number,
+  ): void {
+    if (!this.lowShelf) return;
+    const freq = midiToFrequency(midi);
+    const attack = Math.min(0.22, Math.max(0.09, holdDur * 0.3));
+    const release = 0.65;
+    const endTime = now + holdDur + release;
+    const peak = Math.max(0.001, Math.min(0.14, amp * 0.13));
+
+    const padGain = ctx.createGain();
+    padGain.gain.setValueAtTime(0.0001, now);
+    padGain.gain.linearRampToValueAtTime(peak, now + attack);
+    padGain.gain.setValueAtTime(peak * 0.88, now + Math.max(attack, holdDur));
+    padGain.gain.exponentialRampToValueAtTime(0.0001, endTime);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(Math.min(1350, freq * 3.4), now);
+    filter.Q.value = 0.6;
+
+    const oscA = ctx.createOscillator();
+    oscA.type = 'sawtooth';
+    oscA.frequency.setValueAtTime(freq, now);
+    oscA.detune.value = -7;
+
+    const oscB = ctx.createOscillator();
+    oscB.type = 'sawtooth';
+    oscB.frequency.setValueAtTime(freq, now);
+    oscB.detune.value = 7;
+
+    oscA.connect(filter);
+    oscB.connect(filter);
+    filter.connect(padGain);
+    padGain.connect(this.lowShelf);
+
+    oscA.start(now);
+    oscB.start(now);
+    oscA.stop(endTime + 0.03);
+    oscB.stop(endTime + 0.03);
+
+    const voice: ActiveVoice = {
+      startTime: now,
+      endTime: endTime + 0.06,
+      stop: () => {
+        try {
+          const t = ctx.currentTime;
+          padGain.gain.cancelScheduledValues(t);
+          padGain.gain.setValueAtTime(Math.max(0.0001, padGain.gain.value), t);
+          padGain.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+          oscA.stop(t + 0.06);
+          oscB.stop(t + 0.06);
+        } catch {
+          // Already stopped
+        }
+      },
+    };
+    this.voices.push(voice);
+    oscA.onended = () => {
+      const idx = this.voices.indexOf(voice);
+      if (idx >= 0) this.voices.splice(idx, 1);
+      padGain.disconnect();
+      filter.disconnect();
+    };
   }
 
   private playSampledPiano(

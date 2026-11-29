@@ -173,7 +173,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
   const facetCounts = useMemo(() => {
     const diff: Record<DifficultyTier, number> = { beginner: 0, intermediate: 0, advanced: 0 };
     const genre: Record<string, number> = {};
-    const format: Record<SourceFormat, number> = { musicxml: 0, midi: 0, pdf: 0 };
+    const format: Record<SourceFormat, number> = { musicxml: 0, mscz: 0, midi: 0, pdf: 0 };
     const keys = new Set<string>();
 
     if (activeTab === 'my') {
@@ -504,15 +504,16 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
     : MUSESCORE_GENRES.slice(0, INITIAL_GENRES_SHOWN);
 
   const availableFormats: Array<{ id: SourceFormat; label: string }> =
-    activeTab === 'my'
+    activeTab === 'catalog'
       ? [
           { id: 'musicxml', label: 'MusicXML (.mxl)' },
           { id: 'midi', label: 'MIDI (.mid)' },
-          { id: 'pdf', label: 'PDF' },
         ]
       : [
+          { id: 'mscz', label: 'MuseScore (.mscz)' },
           { id: 'musicxml', label: 'MusicXML (.mxl)' },
           { id: 'midi', label: 'MIDI (.mid)' },
+          { id: 'pdf', label: 'PDF' },
         ];
 
   const renderFilterSidebar = () => (
@@ -729,8 +730,8 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
               </h1>
               <p className="text-sm text-slate-300 max-w-xl leading-relaxed">
                 {isVi
-                  ? 'Nhập hàng loạt MIDI / MusicXML / PDF hoặc mở tập ngay hơn 10.500 bản nhạc tích hợp sẵn đủ 20 thể loại — 100% offline.'
-                  : 'Batch-import MIDI, MusicXML, or PDF files, or instantly practice 10,500+ built-in offline scores across all 20 music genres.'}
+                  ? 'Nhập hàng loạt MuseScore (.mscz), MIDI, MusicXML hoặc PDF — hoặc tập ngay hơn 10.500 bản nhạc tích hợp sẵn 100% offline.'
+                  : 'Batch-import MuseScore (.mscz), MIDI, MusicXML, or PDF files, or practice 10,500+ built-in offline scores across 20 genres.'}
               </p>
             </div>
 
@@ -741,7 +742,7 @@ export const LibraryView: React.FC<LibraryViewProps> = ({
                 type="file"
                 multiple
                 aria-label={t(language, 'uploadLabel')}
-                accept=".musicxml,.xml,.mxl,.mid,.midi,.pdf,*/*"
+                accept=".mscz,.mscx,.musicxml,.xml,.mxl,.mid,.midi,.pdf,*/*"
                 disabled={busy}
                 onChange={handleFileChange}
                 className="hidden"

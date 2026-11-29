@@ -1,12 +1,21 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { RotateCcw, Star, Trophy, X } from 'lucide-react';
 import type { NotePlayer } from '../audio/pianoSynth';
-import type { PlaybackClock, PlaybackSnapshot } from '../audio/playbackClock';
+import type { PlaybackClock, PlaybackSnapshot, PracticeScoreState } from '../audio/playbackClock';
 import { computeAutoKeyRange, MAX_PIANO_MIDI, MIN_PIANO_MIDI } from '../core/noteNames';
-import type { HandSplitMode, KeyboardLabelMode, NoteLabelMode, Song } from '../core/types';
+import type {
+  HandSplitMode,
+  KeyboardLabelMode,
+  Language,
+  NoteColorMode,
+  NoteLabelMode,
+  Song,
+} from '../core/types';
 import { buildKeyboardLayout, hitTestKey } from '../renderer/keyboardLayout';
 import { renderWaterfallFrame, type Particle } from '../renderer/waterfallRenderer';
 
 interface PianoStageProps {
+  language?: Language;
   song: Song;
   clock: PlaybackClock;
   player: NotePlayer;
@@ -17,10 +26,14 @@ interface PianoStageProps {
   keyboardLabelMode?: KeyboardLabelMode;
   leftHandColor?: string;
   rightHandColor?: string;
+  noteColorMode?: NoteColorMode;
   handSplitMode?: HandSplitMode;
   effectsEnabled: boolean;
   fullKeyboard: boolean;
   externalPressedMidis: Set<number>;
+  score?: PracticeScoreState;
+  isSongFinished?: boolean;
+  onRestart?: () => void;
   onUserNotePlayed?: () => void;
   onSnapshotTick: (snapshot: PlaybackSnapshot) => void;
 }
@@ -28,6 +41,7 @@ interface PianoStageProps {
 const LOOK_AHEAD_SEC = 2.8;
 
 export const PianoStage: React.FC<PianoStageProps> = ({
+  language = 'en',
   song,
   clock,
   player,
@@ -38,10 +52,14 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   keyboardLabelMode = 'c-only',
   leftHandColor = '#4ade80',
   rightHandColor = '#22d3ee',
+  noteColorMode = 'hands',
   handSplitMode = 'auto',
   effectsEnabled,
   fullKeyboard,
   externalPressedMidis,
+  score,
+  isSongFinished = false,
+  onRestart,
   onUserNotePlayed,
   onSnapshotTick,
 }) => {
@@ -58,6 +76,25 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   }>({ active: false, startY: 0, startTimeSec: 0, wasPlaying: false });
 
   const [size, setSize] = useState({ width: 800, height: 420 });
+  const [recentJudgment, setRecentJudgment] = useState<'perfect' | 'good' | 'miss' | null>(null);
+  const [dismissedSummary, setDismissedSummary] = useState(false);
+  const isVi = language === 'vi';
+
+  useEffect(() => {
+    if (!isSongFinished) {
+      setDismissedSummary(false);
+    }
+  }, [isSongFinished, song.id]);
+
+  useEffect(() => {
+    if (!score?.lastJudgment || score.lastJudgmentSeq === 0) {
+      setRecentJudgment(null);
+      return;
+    }
+    setRecentJudgment(score.lastJudgment);
+    const timer = window.setTimeout(() => setRecentJudgment(null), 850);
+    return () => window.clearTimeout(timer);
+  }, [score?.lastJudgment, score?.lastJudgmentSeq]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -151,7 +188,9 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           keyboardLabelMode,
           leftHandColor,
           rightHandColor,
+          noteColorMode,
           handSplitMode,
+          countInBeat: snap.countInBeat,
           effectsEnabled,
           loopEnabled: snap.loopEnabled,
           loopStartMeasure: snap.loopStartMeasure,
@@ -190,6 +229,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     keyboardLabelMode,
     leftHandColor,
     rightHandColor,
+    noteColorMode,
     handSplitMode,
     effectsEnabled,
     externalPressedMidis,
@@ -287,6 +327,10 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     onSnapshotTick(clock.getSnapshot());
   };
 
+  const totalJudged = score ? score.perfect + score.good + score.miss : 0;
+  const stars =
+    score && score.accuracyPct >= 90 ? 3 : score && score.accuracyPct >= 72 ? 2 : 1;
+
   return (
     <div ref={containerRef} className="relative flex-1 w-full h-full overflow-hidden bg-[#121216]">
       <canvas
@@ -298,6 +342,105 @@ export const PianoStage: React.FC<PianoStageProps> = ({
         className="block w-full h-full touch-none cursor-ns-resize"
         aria-label="Piano Waterfall Canvas"
       />
+
+      {/* Live Accuracy & Timing Judgment HUD (only visible once user starts playing keys) */}
+      {score && totalJudged > 0 && (
+        <div className="pointer-events-none absolute top-2.5 right-3 z-20 flex items-center gap-2">
+          {recentJudgment && (
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tracking-wide shadow-lg border backdrop-blur ${
+                recentJudgment === 'perfect'
+                  ? 'bg-emerald-500/25 border-emerald-400/50 text-emerald-300'
+                  : recentJudgment === 'good'
+                    ? 'bg-sky-500/25 border-sky-400/50 text-sky-300'
+                    : 'bg-rose-500/25 border-rose-400/50 text-rose-300'
+              }`}
+            >
+              {recentJudgment === 'perfect'
+                ? 'PERFECT'
+                : recentJudgment === 'good'
+                  ? 'GOOD'
+                  : 'MISS'}
+            </span>
+          )}
+
+          <div className="px-2.5 py-1 rounded-full bg-black/65 border border-white/15 backdrop-blur text-[11px] font-mono font-bold text-slate-100 flex items-center gap-2 shadow-md">
+            <span className="text-emerald-300">{score.accuracyPct}%</span>
+            {score.combo >= 2 && <span className="text-amber-300">x{score.combo}</span>}
+          </div>
+        </div>
+      )}
+
+      {/* End-of-Song Practice Result Card */}
+      {score && isSongFinished && totalJudged >= 3 && !dismissedSummary && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/55 backdrop-blur-[2px] p-4">
+          <div className="w-full max-w-xs rounded-2xl bg-[#181a24] border border-white/15 p-5 text-center text-white shadow-2xl space-y-3.5">
+            <div className="flex items-center justify-between">
+              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">
+                <Trophy className="w-4 h-4" />
+                {isVi ? 'Hoàn thành lượt tập!' : 'Practice Complete!'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setDismissedSummary(true)}
+                aria-label="Close summary"
+                className="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-slate-300"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center justify-center gap-1.5 py-1">
+              {[1, 2, 3].map((idx) => (
+                <Star
+                  key={idx}
+                  className={`w-7 h-7 ${
+                    idx <= stars ? 'fill-amber-400 text-amber-400' : 'text-slate-600'
+                  }`}
+                />
+              ))}
+            </div>
+
+            <div>
+              <div className="text-3xl font-extrabold font-mono text-white">
+                {score.accuracyPct}%
+              </div>
+              <div className="text-[11px] text-slate-400">
+                {isVi ? `Chuỗi đúng cao nhất: x${score.maxCombo}` : `Best combo: x${score.maxCombo}`}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2 text-[11px] font-mono bg-black/30 rounded-xl p-2.5 border border-white/10">
+              <div>
+                <div className="text-emerald-400 font-bold">{score.perfect}</div>
+                <div className="text-slate-400 text-[10px]">Perfect</div>
+              </div>
+              <div>
+                <div className="text-sky-400 font-bold">{score.good}</div>
+                <div className="text-slate-400 text-[10px]">Good</div>
+              </div>
+              <div>
+                <div className="text-rose-400 font-bold">{score.miss}</div>
+                <div className="text-slate-400 text-[10px]">Miss</div>
+              </div>
+            </div>
+
+            {onRestart && (
+              <button
+                type="button"
+                onClick={() => {
+                  setDismissedSummary(false);
+                  onRestart();
+                }}
+                className="w-full py-2 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {isVi ? 'Tập lại bài này' : 'Practice Again'}
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -25,6 +25,7 @@ import {
   Moon,
   Sun,
   Home,
+  Music2,
   Palette,
 } from 'lucide-react';
 import { t } from '../core/i18n';
@@ -35,6 +36,7 @@ import type {
   HandSplitMode,
   KeyboardLabelMode,
   Language,
+  NoteColorMode,
   NoteLabelMode,
   PracticeMode,
   Song,
@@ -70,6 +72,15 @@ interface TopBarProps {
   keyboardLabelMode?: KeyboardLabelMode;
   leftHandColor?: string;
   rightHandColor?: string;
+  noteColorMode?: NoteColorMode;
+  showGrandStaff?: boolean;
+  leftHandVolume?: number;
+  rightHandVolume?: number;
+  reverbMix?: number;
+  stringsPadEnabled?: boolean;
+  stringsPadVolume?: number;
+  countInEnabled?: boolean;
+  midiRemoteEnabled?: boolean;
   handSplitMode?: HandSplitMode;
   qwertyPianoEnabled?: boolean;
   qwertyOctave?: number;
@@ -131,6 +142,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   keyboardLabelMode = 'c-only',
   leftHandColor = '#4ade80',
   rightHandColor = '#22d3ee',
+  noteColorMode = 'hands',
+  showGrandStaff = false,
+  leftHandVolume = 1.0,
+  rightHandVolume = 1.0,
+  reverbMix = 0.35,
+  stringsPadEnabled = false,
+  stringsPadVolume = 0.45,
+  countInEnabled = true,
+  midiRemoteEnabled = false,
   handSplitMode = 'auto',
   qwertyPianoEnabled = true,
   qwertyOctave = 4,
@@ -396,6 +416,23 @@ export const TopBar: React.FC<TopBarProps> = ({
         )}
 
         {/* Live Display, Colors, Effects & Note Labels Popover */}
+        {/* Live Grand Staff Sheet Toggle (MuseScore Continuous View) */}
+        <button
+          type="button"
+          onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
+          aria-label={language === 'vi' ? 'Bản nhạc 5 dòng' : 'Grand Staff Sheet'}
+          aria-pressed={showGrandStaff}
+          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
+            showGrandStaff
+              ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
+              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+          }`}
+        >
+          <Music2 className="w-3.5 h-3.5" />
+          <span>{language === 'vi' ? 'Khuông nhạc' : 'Sheet'}</span>
+        </button>
+
+        {/* Display & Color Customization */}
         <button
           type="button"
           onClick={() => setOpenPopover(openPopover === 'display' ? null : 'display')}
@@ -699,6 +736,121 @@ export const TopBar: React.FC<TopBarProps> = ({
               </button>
             </div>
           </div>
+
+          {/* MuseScore-Style Studio Mixer: Independent Hand Volumes, Reverb, Strings Pad & Count-In */}
+          <div className="pt-2 border-t border-[#323548] space-y-2 text-[11px]">
+            <div className="font-bold text-slate-300">
+              {language === 'vi' ? 'Bàn trộn Mixer & Đếm nhịp' : 'Studio Mixer & Count-In'}
+            </div>
+
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-slate-300">
+                <span>{language === 'vi' ? 'Âm lượng Tay phải (RH)' : 'Right Hand Volume'}</span>
+                <span className="font-mono text-cyan-300">{Math.round(rightHandVolume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1.2}
+                step={0.05}
+                value={rightHandVolume}
+                onChange={(e) =>
+                  onUpdateDisplaySettings?.({ rightHandVolume: Number(e.target.value) })
+                }
+                className="w-full h-1.5 accent-cyan-400 bg-[#121216] rounded cursor-pointer"
+              />
+            </label>
+
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-slate-300">
+                <span>{language === 'vi' ? 'Âm lượng Tay trái (LH)' : 'Left Hand Volume'}</span>
+                <span className="font-mono text-emerald-300">{Math.round(leftHandVolume * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1.2}
+                step={0.05}
+                value={leftHandVolume}
+                onChange={(e) =>
+                  onUpdateDisplaySettings?.({ leftHandVolume: Number(e.target.value) })
+                }
+                className="w-full h-1.5 accent-emerald-400 bg-[#121216] rounded cursor-pointer"
+              />
+            </label>
+
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-slate-300">
+                <span>{language === 'vi' ? 'Độ vang phòng hòa nhạc (Reverb)' : 'Concert Hall Reverb'}</span>
+                <span className="font-mono text-violet-300">{Math.round(reverbMix * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={reverbMix}
+                onChange={(e) => onUpdateDisplaySettings?.({ reverbMix: Number(e.target.value) })}
+                className="w-full h-1.5 accent-violet-400 bg-[#121216] rounded cursor-pointer"
+              />
+            </label>
+
+            <div className="pt-1 border-t border-[#323548]/70 space-y-1.5">
+              <label className="flex items-center justify-between cursor-pointer text-slate-200">
+                <span>{language === 'vi' ? 'Lớp đệm dàn dây (Warm Strings)' : 'Warm Strings Pad Layer'}</span>
+                <input
+                  type="checkbox"
+                  checked={stringsPadEnabled}
+                  onChange={(e) =>
+                    onUpdateDisplaySettings?.({ stringsPadEnabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-violet-500"
+                />
+              </label>
+
+              {stringsPadEnabled && (
+                <input
+                  type="range"
+                  min={0.1}
+                  max={1}
+                  step={0.05}
+                  value={stringsPadVolume}
+                  onChange={(e) =>
+                    onUpdateDisplaySettings?.({ stringsPadVolume: Number(e.target.value) })
+                  }
+                  aria-label="Strings Pad Volume"
+                  className="w-full h-1.5 accent-violet-400 bg-[#121216] rounded cursor-pointer"
+                />
+              )}
+
+              <label className="flex items-center justify-between cursor-pointer text-slate-200">
+                <span>{language === 'vi' ? 'Đếm nhịp vào bài (Count-In 1-2-3-4)' : 'Count-In (1-2-3-4 click)'}</span>
+                <input
+                  type="checkbox"
+                  checked={countInEnabled}
+                  onChange={(e) => onUpdateDisplaySettings?.({ countInEnabled: e.target.checked })}
+                  className="w-4 h-4 accent-indigo-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer text-slate-200">
+                <div>
+                  <div>{language === 'vi' ? 'Điều khiển từ đàn MIDI (Remote)' : 'MIDI Remote Keys'}</div>
+                  <div className="text-[9px] text-slate-400 font-mono">
+                    A0: Play · A#0: Restart · B0: Wait
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={midiRemoteEnabled}
+                  onChange={(e) =>
+                    onUpdateDisplaySettings?.({ midiRemoteEnabled: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-indigo-500"
+                />
+              </label>
+            </div>
+          </div>
         </div>
       )}
 
@@ -775,6 +927,37 @@ export const TopBar: React.FC<TopBarProps> = ({
             >
               {t(language, 'done')}
             </button>
+          </div>
+
+          {/* Color Mode: Hands vs 12-Pitch ColorNotes */}
+          <div className="space-y-1.5">
+            <div className="text-[11px] text-slate-400 font-semibold">
+              {language === 'vi' ? 'Chế độ màu thanh nhạc rơi' : 'Note Color Mode'}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => onUpdateDisplaySettings?.({ noteColorMode: 'hands' })}
+                className={`py-1.5 px-2 rounded-lg font-semibold border transition ${
+                  noteColorMode === 'hands'
+                    ? 'bg-indigo-600 text-white border-indigo-500'
+                    : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                }`}
+              >
+                {language === 'vi' ? 'Theo Tay Trái / Phải' : 'By Left / Right Hand'}
+              </button>
+              <button
+                type="button"
+                onClick={() => onUpdateDisplaySettings?.({ noteColorMode: 'pitch' })}
+                className={`py-1.5 px-2 rounded-lg font-semibold border transition ${
+                  noteColorMode === 'pitch'
+                    ? 'bg-indigo-600 text-white border-indigo-500'
+                    : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                }`}
+              >
+                {language === 'vi' ? '12 Màu Nốt (ColorNotes)' : '12-Pitch Chroma'}
+              </button>
+            </div>
           </div>
 
           {/* Preset Palettes */}

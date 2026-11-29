@@ -6,6 +6,7 @@ import { PlaybackClock, type PlaybackSnapshot } from './audio/playbackClock';
 import { AppShell, type AppView } from './components/AppShell';
 import { ArrangeView } from './components/ArrangeView';
 import { ChordRibbon } from './components/ChordRibbon';
+import { GrandStaffStrip } from './components/GrandStaffStrip';
 import { HomeView } from './components/HomeView';
 import { LibraryView } from './components/LibraryView';
 import { NoteQuizView } from './components/NoteQuizView';
@@ -62,9 +63,15 @@ export default function App() {
   const [settings, setSettings] = useState<AppSettings>(() => {
     const loaded = getSettings();
     player.setPreset(loaded.soundPreset);
+    player.setReverbMix?.(loaded.reverbMix ?? 0.35);
+    player.setStringsPad?.(loaded.stringsPadEnabled ?? false, loaded.stringsPadVolume ?? 0.45);
     clock.setHandSplitMode(loaded.handSplitMode ?? 'auto');
+    clock.setHandVolumes(loaded.leftHandVolume ?? 1.0, loaded.rightHandVolume ?? 1.0);
+    clock.setCountIn(loaded.countInEnabled ?? true);
     return loaded;
   });
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
   const [fullKeyboard, setFullKeyboard] = useState(false);
   const [darkTheme, setDarkTheme] = useState<boolean>(() => {
     try {
@@ -129,6 +136,25 @@ export default function App() {
     midiManagerRef.current?.disconnect();
     const manager = new MidiInputManager({
       onNoteOn: (midi, velocity) => {
+        if (settingsRef.current.midiRemoteEnabled) {
+          if (midi === 21) {
+            void player.unlock();
+            clock.togglePlay();
+            setSnapshot(clock.getSnapshot());
+            return;
+          }
+          if (midi === 22) {
+            clock.restart();
+            setSnapshot(clock.getSnapshot());
+            return;
+          }
+          if (midi === 23) {
+            const nextMode = clock.getSnapshot().practiceMode === 'wait' ? 'listen' : 'wait';
+            clock.setPracticeMode(nextMode);
+            setSnapshot(clock.getSnapshot());
+            return;
+          }
+        }
         externalPressedRef.current.add(midi);
         void player.unlock();
         player.playNote(midi, 1.2, velocity);
@@ -238,6 +264,22 @@ export default function App() {
       const updated = saveSettings(partial);
       if (partial.soundPreset) {
         player.setPreset(partial.soundPreset);
+      }
+      if (partial.reverbMix !== undefined) {
+        player.setReverbMix?.(partial.reverbMix);
+      }
+      if (partial.stringsPadEnabled !== undefined || partial.stringsPadVolume !== undefined) {
+        player.setStringsPad?.(
+          updated.stringsPadEnabled ?? false,
+          updated.stringsPadVolume ?? 0.45,
+        );
+      }
+      if (partial.leftHandVolume !== undefined || partial.rightHandVolume !== undefined) {
+        clock.setHandVolumes(updated.leftHandVolume ?? 1.0, updated.rightHandVolume ?? 1.0);
+      }
+      if (partial.countInEnabled !== undefined) {
+        clock.setCountIn(updated.countInEnabled ?? true);
+        setSnapshot(clock.getSnapshot());
       }
       if (partial.handSplitMode) {
         clock.setHandSplitMode(partial.handSplitMode);
@@ -537,6 +579,15 @@ export default function App() {
                 keyboardLabelMode={settings.keyboardLabelMode ?? 'c-only'}
                 leftHandColor={settings.leftHandColor ?? '#4ade80'}
                 rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+                noteColorMode={settings.noteColorMode ?? 'hands'}
+                showGrandStaff={settings.showGrandStaff ?? false}
+                leftHandVolume={settings.leftHandVolume ?? 1.0}
+                rightHandVolume={settings.rightHandVolume ?? 1.0}
+                reverbMix={settings.reverbMix ?? 0.35}
+                stringsPadEnabled={settings.stringsPadEnabled ?? false}
+                stringsPadVolume={settings.stringsPadVolume ?? 0.45}
+                countInEnabled={settings.countInEnabled ?? true}
+                midiRemoteEnabled={settings.midiRemoteEnabled ?? false}
                 handSplitMode={settings.handSplitMode ?? 'auto'}
                 qwertyPianoEnabled={settings.qwertyPianoEnabled ?? true}
                 qwertyOctave={settings.qwertyOctave ?? 4}
@@ -621,6 +672,22 @@ export default function App() {
                   onReturnOriginal={handleReturnOriginal}
                 />
               )}
+              {(settings.showGrandStaff ?? false) && (
+                <GrandStaffStrip
+                  song={currentSong}
+                  currentTimeSec={snapshot.currentTimeSec}
+                  transpose={snapshot.transpose}
+                  hands={snapshot.hands}
+                  handSplitMode={settings.handSplitMode ?? 'auto'}
+                  noteColorMode={settings.noteColorMode ?? 'hands'}
+                  leftHandColor={settings.leftHandColor ?? '#4ade80'}
+                  rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+                  waitingMidis={snapshot.waitingMidis}
+                  detectedKey={liveHarmony.key}
+                  darkTheme={darkTheme}
+                  onSeek={handleSeek}
+                />
+              )}
             </>
           )}
 
@@ -664,6 +731,7 @@ export default function App() {
           )}
 
           <PianoStage
+            language={settings.language}
             song={currentSong}
             clock={clock}
             player={player}
@@ -674,10 +742,16 @@ export default function App() {
             keyboardLabelMode={settings.keyboardLabelMode ?? 'c-only'}
             leftHandColor={settings.leftHandColor ?? '#4ade80'}
             rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+            noteColorMode={settings.noteColorMode ?? 'hands'}
             handSplitMode={settings.handSplitMode ?? 'auto'}
             effectsEnabled={settings.effectsEnabled}
             fullKeyboard={fullKeyboard}
             externalPressedMidis={externalPressedRef.current}
+            score={snapshot.score}
+            isSongFinished={
+              !snapshot.isPlaying && snapshot.currentTimeSec >= currentSong.durationSec - 0.02
+            }
+            onRestart={handleRestart}
             onUserNotePlayed={handleUserNoteRecorded}
             onSnapshotTick={setSnapshot}
           />
