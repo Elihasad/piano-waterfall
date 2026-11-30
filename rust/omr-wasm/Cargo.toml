@@ -1,0 +1,15 @@
+[package]
+name = "omr-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "Zero-dependency Rust/WebAssembly raster OMR engine for Piano Waterfall"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

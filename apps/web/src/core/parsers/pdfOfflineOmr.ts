@@ -1,5 +1,10 @@
 import { clampMidi } from '../noteNames';
 import type { Hand, MeasureEvent, NoteEvent, Song } from '../types';
+import {
+  detectStavesWithWasm,
+  extractNotesFromGrayscalePageWithWasm,
+  loadOmrWasm,
+} from './omrWasmBridge';
 import { extractVectorGeometryFromOps, type VectorGeometry } from './pdfVectorExtractor';
 
 export interface DetectedStaff {
@@ -959,6 +964,10 @@ export function detectStavesFromGrayscale(
   width: number,
   height: number,
 ): DetectedStaff[] {
+  const wasmResult = detectStavesWithWasm(gray, width, height);
+  if (wasmResult !== null) {
+    return wasmResult;
+  }
   const bg = estimateBackgroundBrightness(gray);
   // Adaptive threshold catches even thin anti-aliased gray staff lines (~205-220 on white 255)
   const staffThreshold = Math.max(140, bg - 32);
@@ -1074,6 +1083,17 @@ export function extractNotesFromGrayscalePage(
   startTimeSec: number,
   bpm = 100,
 ): { notes: NoteEvent[]; measures: MeasureEvent[]; nextMeasureNumber: number; endTimeSec: number } {
+  const wasmResult = extractNotesFromGrayscalePageWithWasm(
+    gray,
+    width,
+    height,
+    startMeasureNumber,
+    startTimeSec,
+    bpm,
+  );
+  if (wasmResult !== null) {
+    return wasmResult;
+  }
   const staves = detectStavesFromGrayscale(gray, width, height);
   if (staves.length === 0) {
     return { notes: [], measures: [], nextMeasureNumber: startMeasureNumber, endTimeSec: startTimeSec };
@@ -1265,10 +1285,11 @@ export async function parsePdfOffline(
   file: File,
   onProgress?: (progress: { currentPage: number; totalPages: number }) => void,
 ): Promise<Song> {
-  // Load legacy pdf.js + in-process worker so it runs 100% offline inside Android WebView & iOS Safari
+  // Load legacy pdf.js + in-process worker + optional Rust/WASM raster OMR core in parallel
   const [pdfjsLib, workerMod] = await Promise.all([
     import('pdfjs-dist/legacy/build/pdf.mjs'),
     import('pdfjs-dist/legacy/build/pdf.worker.mjs'),
+    loadOmrWasm(),
   ]);
   (globalThis as unknown as { pdfjsWorker?: unknown }).pdfjsWorker = workerMod;
 

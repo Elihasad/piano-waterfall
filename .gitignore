@@ -11,4 +11,5 @@ apps/web/android/.gradle/
 apps/web/android/app/build/
 apps/web/android/build/
 apps/web/android/local.properties
+rust/*/target/
 .DS_Store
