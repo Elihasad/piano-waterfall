@@ -18,6 +18,22 @@
   --color-night: #0c0e16;
 }
 
+html {
+  font-size: 14px;
+}
+
+@media (min-width: 640px) {
+  html {
+    font-size: 14.5px;
+  }
+}
+
+@media (min-width: 1024px) {
+  html {
+    font-size: 16px;
+  }
+}
+
 html,
 body,
 #root {

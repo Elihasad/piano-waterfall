@@ -83,16 +83,16 @@ export const NoteQuizView: React.FC<NoteQuizViewProps> = ({ language, song, play
   const targetName = currentNote ? `${formatPitchClass(currentNote.midi)}${octave}` : 'C4';
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-4 sm:px-6 py-5 pb-28 lg:pb-8">
-      <div className="max-w-3xl mx-auto space-y-5">
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 pb-20 lg:pb-8">
+      <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
         {/* Hero */}
-        <div className="theory-hero rounded-[1.75rem] p-5 sm:p-6 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="theory-hero rounded-2xl lg:rounded-[1.75rem] p-3.5 sm:p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
           <div>
-            <div className="text-xs font-medium text-teal-100/90 flex items-center gap-1.5">
-              <GraduationCap className="w-4 h-4" />
+            <div className="text-[11px] font-medium text-teal-100/90 flex items-center gap-1.5">
+              <GraduationCap className="w-3.5 h-3.5" />
               {isVi ? 'Luyện Đọc & Nghe Nốt Trong Ngữ Cảnh Bài Hát' : 'Song-Context Note Reading & Ear Quiz'}
             </div>
-            <h1 className="display-serif text-2xl sm:text-3xl font-semibold mt-1">
+            <h1 className="display-serif text-xl sm:text-2xl lg:text-3xl font-semibold mt-0.5">
               {song.title}
             </h1>
           </div>

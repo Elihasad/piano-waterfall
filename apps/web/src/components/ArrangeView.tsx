@@ -127,22 +127,22 @@ export const ArrangeView: React.FC<ArrangeViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-4 sm:px-6 py-5 pb-28 lg:pb-8">
-      <div className="max-w-5xl mx-auto space-y-5">
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 pb-20 lg:pb-8">
+      <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4">
         {/* Indigo-Violet-Teal MuseKey Arranger Hero */}
-        <div className="arrange-hero rounded-[1.75rem] p-5 sm:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-indigo-100/90 flex items-center gap-1.5">
+        <div className="arrange-hero rounded-2xl lg:rounded-[1.75rem] p-3.5 sm:p-5 lg:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-[11px] font-medium text-indigo-100/90 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               {isVi ? 'Đệm Hát Studio · 11 Style Ballad, Jazz, Bolero & Chạy Gam' : 'Accompaniment Arranger · 11 Styles'}
             </div>
-            <h1 className="display-serif text-3xl sm:text-4xl font-semibold">
+            <h1 className="display-serif text-xl sm:text-2xl lg:text-4xl font-semibold">
               {isVi ? 'Phối Đệm Hát Piano' : 'Piano Arranger'}
             </h1>
-            <p className="text-sm text-indigo-100/90 max-w-xl">
+            <p className="text-xs sm:text-sm text-indigo-100/90 max-w-xl">
               {isVi
-                ? 'Tự tách hợp âm từ bài MIDI đang mở, chọn vòng hợp âm chuẩn, hoặc dán thẳng lời bài hát có hợp âm dạng [Am]Mưa buồn... để tạo bài đệm 2 tay.'
-                : 'Auto-extract chords from your loaded MIDI, pick a classic progression, or paste [Chord]Lyric sheets to generate a two-hand accompaniment.'}
+                ? 'Tự tách hợp âm từ MIDI, chọn vòng hợp âm chuẩn, hoặc dán lời bài hát [Am]Mưa buồn... để tạo bài đệm 2 tay.'
+                : 'Auto-extract chords from MIDI, pick a progression, or paste [Chord]Lyric sheets.'}
             </p>
           </div>
 
@@ -151,7 +151,7 @@ export const ArrangeView: React.FC<ArrangeViewProps> = ({
               <button
                 type="button"
                 onClick={onReturnOriginal}
-                className="px-4 py-2.5 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5"
+                className="px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white/15 hover:bg-white/25 text-white text-xs font-semibold inline-flex items-center gap-1.5"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 {isVi ? 'Bản gốc' : 'Original'}
@@ -160,9 +160,9 @@ export const ArrangeView: React.FC<ArrangeViewProps> = ({
             <button
               type="button"
               onClick={handleApply}
-              className="px-5 py-2.5 rounded-full bg-white hover:bg-slate-100 text-[#14151c] text-sm font-bold inline-flex items-center gap-1.5 shadow-md"
+              className="px-4 py-2 sm:px-5 sm:py-2.5 rounded-full bg-white hover:bg-slate-100 text-[#14151c] text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-md"
             >
-              <Play className="w-4 h-4 fill-current text-[#4f46e5]" />
+              <Play className="w-3.5 h-3.5 fill-current text-[#4f46e5]" />
               {isVi ? 'Chạy Đệm Hát Ngay' : 'Play Arrangement'}
             </button>
           </div>

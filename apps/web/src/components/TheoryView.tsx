@@ -22,33 +22,33 @@ export const TheoryView: React.FC<TheoryViewProps> = ({
   const [activeTab, setActiveTab] = useState<'lessons' | 'theory'>('lessons');
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-4 sm:px-6 py-5 pb-28 lg:pb-8">
-      <div className="max-w-5xl mx-auto space-y-5">
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 pb-20 lg:pb-8">
+      <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4">
         {/* MuseKey Teal-to-Indigo Hero */}
-        <div className="theory-hero rounded-[1.75rem] p-5 sm:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="text-xs font-medium text-teal-100/90 flex items-center gap-1.5">
+        <div className="theory-hero rounded-2xl lg:rounded-[1.75rem] p-3.5 sm:p-5 lg:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+          <div className="space-y-1">
+            <div className="text-[11px] font-medium text-teal-100/90 flex items-center gap-1.5">
               <BookOpen className="w-3.5 h-3.5" />
               {isVi
-                ? 'Học viện Piano · Lộ trình thực hành & Nhạc lý đệm hát'
-                : 'Piano Academy · Progressive Lessons & Accompaniment Theory'}
+                ? 'Học viện Piano · Lộ trình thực hành & Nhạc lý'
+                : 'Piano Academy · Lessons & Music Theory'}
             </div>
-            <h1 className="display-serif text-3xl sm:text-4xl font-semibold">
+            <h1 className="display-serif text-xl sm:text-2xl lg:text-4xl font-semibold">
               {isVi ? 'Bài Học & Lý Thuyết Đệm Hát' : 'Lessons & Music Theory'}
             </h1>
-            <p className="text-sm text-teal-50/90 max-w-2xl leading-relaxed">
+            <p className="text-xs sm:text-sm text-teal-50/90 max-w-2xl leading-relaxed">
               {isVi
-                ? '15 bài tập thực hành có lộ trình rõ ràng từ Cơ bản (Level 1) đến Jazz (Level 3), kèm từ điển nhạc lý tương tác phát tiếng đàn thật.'
-                : '15 progressive playable exercises from Beginner (Level 1) to Jazz (Level 3), paired with an interactive sounding theory reference.'}
+                ? '15 bài tập thực hành từ Cơ bản đến Jazz, kèm từ điển nhạc lý tương tác phát tiếng đàn thật.'
+                : '15 progressive playable exercises from Beginner to Jazz, with an interactive sounding theory reference.'}
             </p>
           </div>
 
           {/* 2-Tab Pill Switcher: Lessons vs Theory Reference */}
-          <div className="flex items-center gap-1 bg-black/25 p-1 rounded-full border border-white/15 shrink-0 self-start sm:self-end">
+          <div className="flex items-center gap-1 bg-black/25 p-0.5 sm:p-1 rounded-full border border-white/15 shrink-0 self-start sm:self-end">
             <button
               type="button"
               onClick={() => setActiveTab('lessons')}
-              className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
+              className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 transition ${
                 activeTab === 'lessons'
                   ? 'bg-white text-[#14151c] shadow-sm'
                   : 'text-white/85 hover:text-white'
@@ -60,7 +60,7 @@ export const TheoryView: React.FC<TheoryViewProps> = ({
             <button
               type="button"
               onClick={() => setActiveTab('theory')}
-              className={`px-4 py-2 rounded-full text-xs font-bold inline-flex items-center gap-1.5 transition ${
+              className={`px-3 sm:px-4 py-1.5 sm:py-2 rounded-full text-[11px] sm:text-xs font-bold inline-flex items-center gap-1.5 transition ${
                 activeTab === 'theory'
                   ? 'bg-white text-[#14151c] shadow-sm'
                   : 'text-white/85 hover:text-white'

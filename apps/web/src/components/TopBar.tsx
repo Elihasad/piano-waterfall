@@ -219,9 +219,9 @@ export const TopBar: React.FC<TopBarProps> = ({
   const midiConnected = midiDevices.length > 0;
 
   return (
-    <header className="relative z-20 safe-top bg-white border-b border-[#e7e3d9] px-2 sm:px-2.5 pt-1.5 sm:pt-2 pb-1.5 select-none text-[#14151c]">
-      {/* Row 1: MuseKey Warm-Paper Studio Transport + Controls */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1.5 touch-pan-x">
+    <header className="relative z-20 safe-top bg-white border-b border-[#e7e3d9] px-1.5 sm:px-2 lg:px-2.5 pt-1 lg:pt-2 pb-1 lg:pb-1.5 select-none text-[#14151c]">
+      {/* Row 1: Compact Mobile/Tablet & Desktop Studio Transport + Controls */}
+      <div className="flex items-center gap-1 lg:gap-1.5 overflow-x-auto no-scrollbar pb-1 lg:pb-1.5 touch-pan-x">
         {/* Back to Home */}
         {onOpenHome && (
           <button
@@ -229,9 +229,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             onClick={onOpenHome}
             aria-label={language === 'vi' ? 'Trang chủ' : 'Home'}
             title={language === 'vi' ? 'Trang chủ' : 'Home'}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0 transition"
+            className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0 transition"
           >
-            <Home className="w-4 h-4" />
+            <Home className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
           </button>
         )}
 
@@ -240,47 +240,47 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenLibrary}
           aria-label={t(language, 'libraryBtn')}
-          className="flex items-center gap-1.5 px-3 h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#14151c] shrink-0 transition"
+          className="flex items-center gap-1 lg:gap-1.5 px-2 lg:px-3 h-7 sm:h-8 lg:h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#14151c] shrink-0 transition"
         >
-          <Library className="w-4 h-4 text-[#4f46e5]" />
-          <span className="text-xs font-bold max-w-[110px] sm:max-w-[160px] truncate">
+          <Library className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-[#4f46e5]" />
+          <span className="text-[11px] lg:text-xs font-bold max-w-[92px] sm:max-w-[130px] lg:max-w-[160px] truncate">
             {song.title}
           </span>
         </button>
 
         {/* Transport */}
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-0.5 lg:gap-1 shrink-0">
           <button
             type="button"
             onClick={onRestart}
             aria-label={t(language, 'restart')}
-            className="w-8 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
+            className="w-7 h-7 sm:w-8 sm:h-8 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
           >
-            <SkipBack className="w-3.5 h-3.5" />
+            <SkipBack className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
           </button>
           <button
             type="button"
             onClick={() => onStepMeasure(-1)}
             aria-label={t(language, 'prevMeasure')}
-            className="w-8 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
+            className="w-7 h-7 sm:w-8 sm:h-8 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
           >
-            <ChevronLeft className="w-4 h-4" />
+            <ChevronLeft className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
           </button>
           <button
             type="button"
             onClick={onTogglePlay}
             aria-label={isPlaying ? t(language, 'pause') : t(language, 'play')}
-            className="w-10 h-9 flex items-center justify-center rounded-full bg-[#14151c] hover:bg-[#2a2d3d] active:scale-95 text-white shadow-sm"
+            className="w-8 h-7 sm:w-9 sm:h-8 lg:w-10 lg:h-9 flex items-center justify-center rounded-full bg-[#14151c] hover:bg-[#2a2d3d] active:scale-95 text-white shadow-sm"
           >
-            {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 ml-0.5 fill-current" />}
+            {isPlaying ? <Pause className="w-3.5 h-3.5 lg:w-4 lg:h-4" /> : <Play className="w-3.5 h-3.5 lg:w-4 lg:h-4 ml-0.5 fill-current" />}
           </button>
           <button
             type="button"
             onClick={() => onStepMeasure(1)}
             aria-label={t(language, 'nextMeasure')}
-            className="w-8 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
+            className="w-7 h-7 sm:w-8 sm:h-8 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#4a4f5e]"
           >
-            <ChevronRight className="w-4 h-4" />
+            <ChevronRight className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
           </button>
         </div>
 
@@ -290,10 +290,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onOpenPracticePath}
             aria-label={language === 'vi' ? 'Lộ trình 4 ô nhịp' : 'Practice Path'}
-            className="flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-bold shrink-0 text-white shadow-sm transition"
+            className="flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-bold shrink-0 text-white shadow-sm transition"
             style={{ background: 'linear-gradient(135deg, #0f766e 0%, #4338ca 100%)' }}
           >
-            <Compass className="w-3.5 h-3.5" />
+            <Compass className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
             <span>{language === 'vi' ? 'Lộ trình' : 'Path'}</span>
           </button>
         )}
@@ -303,13 +303,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => onPracticeModeChange(practiceMode === 'listen' ? 'wait' : 'listen')}
           aria-label={t(language, 'practiceMode')}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-semibold shrink-0 border transition ${
             practiceMode === 'wait'
               ? 'bg-[#faefdb] text-[#c0822a] border-[#c0822a]/50'
               : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
           }`}
         >
-          <Usb className={`w-3.5 h-3.5 ${midiConnected ? 'text-[#2f9e6c]' : 'text-[#888d9c]'}`} />
+          <Usb className={`w-3 h-3 lg:w-3.5 lg:h-3.5 ${midiConnected ? 'text-[#2f9e6c]' : 'text-[#888d9c]'}`} />
           <span>{practiceMode === 'wait' ? t(language, 'modeWait') : t(language, 'modeListen')}</span>
         </button>
 
@@ -319,13 +319,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
           aria-label={language === 'vi' ? 'Bản nhạc 5 dòng' : 'Grand Staff Sheet'}
           aria-pressed={showGrandStaff}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-bold shrink-0 border transition ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-bold shrink-0 border transition ${
             showGrandStaff
               ? 'bg-[#4f46e5] text-white border-[#4f46e5] shadow-sm'
               : 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/35 hover:bg-[#dfe2fd]'
           }`}
         >
-          <Music2 className="w-3.5 h-3.5" />
+          <Music2 className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
           <span>{language === 'vi' ? 'Khuông nhạc' : 'Sheet'}</span>
         </button>
 
@@ -334,13 +334,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => setOpenPopover(openPopover === 'hands' ? null : 'hands')}
           aria-label={t(language, 'handsTitle')}
-          className={`flex items-center gap-1.5 px-2.5 h-9 rounded-full text-xs font-bold shrink-0 border transition ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-bold shrink-0 border transition ${
             openPopover === 'hands' || stringsPadEnabled || midiRemoteEnabled
               ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
               : 'bg-[#f8f6f1] text-[#14151c] border-[#e7e3d9] hover:bg-[#edeae2]'
           }`}
         >
-          <Sliders className="w-3.5 h-3.5 text-[#4f46e5]" />
+          <Sliders className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#4f46e5]" />
           <span>Mixer</span>
           <span className="inline-flex items-center gap-0.5">
             <span
@@ -359,13 +359,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => setOpenPopover(openPopover === 'display' ? null : 'display')}
           aria-label={language === 'vi' ? 'Màu sắc & Hiệu ứng' : 'Display & Colors'}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-semibold shrink-0 border transition ${
             openPopover === 'display' || noteColorMode === 'pitch'
               ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
               : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
           }`}
         >
-          <Palette className="w-3.5 h-3.5" />
+          <Palette className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
           <span>
             {noteColorMode === 'pitch'
               ? language === 'vi'
@@ -382,13 +382,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => setOpenPopover(openPopover === 'sound' ? null : 'sound')}
           aria-label={t(language, 'soundPreset')}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-semibold shrink-0 border ${
             openPopover === 'sound'
               ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
               : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
           }`}
         >
-          <Piano className="w-3.5 h-3.5 text-[#4f46e5]" />
+          <Piano className="w-3 h-3 lg:w-3.5 lg:h-3.5 text-[#4f46e5]" />
           <span>{soundShortLabel}</span>
         </button>
 
@@ -397,13 +397,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={() => setOpenPopover(openPopover === 'loop' ? null : 'loop')}
           aria-label={t(language, 'loopAB')}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs font-semibold shrink-0 border transition ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-semibold shrink-0 border transition ${
             loopEnabled
               ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
               : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
           }`}
         >
-          <Repeat className="w-3.5 h-3.5" />
+          <Repeat className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
           <span>{loopEnabled ? `${loopStartMeasure}-${loopEndMeasure}` : 'A-B'}</span>
         </button>
 
@@ -413,32 +413,32 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleMetronome}
             aria-label={language === 'vi' ? 'Máy đếm nhịp' : 'Metronome'}
-            className={`w-9 h-9 flex items-center justify-center rounded-full border shrink-0 transition ${
+            className={`w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 flex items-center justify-center rounded-full border shrink-0 transition ${
               metronomeEnabled
                 ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
                 : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
             }`}
             title={language === 'vi' ? 'Máy đếm nhịp (M)' : 'Metronome (M)'}
           >
-            <Bell className="w-3.5 h-3.5" />
+            <Bell className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
           </button>
         )}
 
         {/* BPM Control */}
-        <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full px-2 h-9 shrink-0">
-          <span className="text-[10px] text-[#888d9c] font-semibold px-0.5">{t(language, 'bpm')}</span>
+        <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full px-1.5 lg:px-2 h-7 sm:h-8 lg:h-9 shrink-0">
+          <span className="text-[9.5px] lg:text-[10px] text-[#888d9c] font-semibold px-0.5">{t(language, 'bpm')}</span>
           <button
             type="button"
             onClick={() => onSpeedChange(Math.max(0.25, +(speedRatio - 0.1).toFixed(2)))}
             aria-label={t(language, 'decreaseSpeed')}
-            className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
+            className="w-5 h-5 lg:w-6 lg:h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
           >
-            <Minus className="w-3 h-3" />
+            <Minus className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
           </button>
           <button
             type="button"
             onClick={() => onSpeedChange(speedRatio === 1 ? 0.7 : speedRatio === 0.7 ? 0.5 : 1)}
-            className="text-xs font-bold font-mono text-[#14151c] min-w-[34px] text-center"
+            className="text-[11px] lg:text-xs font-bold font-mono text-[#14151c] min-w-[28px] lg:min-w-[34px] text-center"
           >
             {effectiveBpm}
           </button>
@@ -446,22 +446,22 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={() => onSpeedChange(Math.min(2.0, +(speedRatio + 0.1).toFixed(2)))}
             aria-label={t(language, 'increaseSpeed')}
-            className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
+            className="w-5 h-5 lg:w-6 lg:h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
           >
-            <Plus className="w-3 h-3" />
+            <Plus className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
           </button>
         </div>
 
-        {/* 1-Tap Fullscreen Focus Mode (hides TopBar so Piano Waterfall gets 100% of phone screen!) */}
+        {/* 1-Tap Fullscreen Focus Mode */}
         {onToggleFocusMode && (
           <button
             type="button"
             onClick={onToggleFocusMode}
             aria-label={language === 'vi' ? 'Toàn màn hình' : 'Fullscreen Focus'}
             title={language === 'vi' ? 'Ẩn thanh điều khiển (Toàn màn hình)' : 'Hide controls (Fullscreen)'}
-            className="flex items-center gap-1 px-2.5 h-9 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-xs font-semibold shrink-0 transition"
+            className="flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-[11px] lg:text-xs font-semibold shrink-0 transition"
           >
-            <Maximize2 className="w-3.5 h-3.5" />
+            <Maximize2 className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
             <span className="hidden sm:inline">{language === 'vi' ? 'Full' : 'Full'}</span>
           </button>
         )}
@@ -471,32 +471,32 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onCycleNoteLabelMode}
           aria-label={t(language, 'noteLabels')}
-          className="px-2.5 h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-xs font-bold text-[#4f46e5] shrink-0"
+          className="px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[11px] lg:text-xs font-bold text-[#4f46e5] shrink-0"
         >
           {labelButtonText}
         </button>
 
         {/* Transpose */}
-        <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full px-2 h-9 shrink-0">
-          <span className="text-[10px] text-[#888d9c] font-semibold">{t(language, 'tone')}</span>
+        <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full px-1.5 lg:px-2 h-7 sm:h-8 lg:h-9 shrink-0">
+          <span className="text-[9.5px] lg:text-[10px] text-[#888d9c] font-semibold">{t(language, 'tone')}</span>
           <button
             type="button"
             onClick={() => onTransposeChange(transpose - 1)}
             aria-label={t(language, 'decreaseTone')}
-            className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2]"
+            className="w-5 h-5 lg:w-6 lg:h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2]"
           >
-            <Minus className="w-3 h-3" />
+            <Minus className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
           </button>
-          <span className="text-xs font-bold font-mono min-w-[22px] text-center">
+          <span className="text-[11px] lg:text-xs font-bold font-mono min-w-[20px] text-center">
             {transpose > 0 ? `+${transpose}` : transpose}
           </span>
           <button
             type="button"
             onClick={() => onTransposeChange(transpose + 1)}
             aria-label={t(language, 'increaseTone')}
-            className="w-6 h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2]"
+            className="w-5 h-5 lg:w-6 lg:h-6 flex items-center justify-center rounded-full hover:bg-[#edeae2]"
           >
-            <Plus className="w-3 h-3" />
+            <Plus className="w-2.5 h-2.5 lg:w-3 lg:h-3" />
           </button>
         </div>
 
@@ -505,13 +505,13 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onToggleEffects}
           aria-label={t(language, 'effects')}
-          className={`flex items-center gap-1 px-2.5 h-9 rounded-full text-xs border shrink-0 ${
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs border shrink-0 ${
             effectsEnabled
               ? 'bg-[#e1f4ea] text-[#2f9e6c] border-[#2f9e6c]/40'
               : 'bg-[#f8f6f1] text-[#888d9c] border-[#e7e3d9]'
           }`}
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <Sparkles className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
         </button>
 
         {/* Keyboard Zoom Auto vs 88 */}
@@ -519,9 +519,9 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onToggleFullKeyboard}
           aria-label={t(language, 'keyboardZoom')}
-          className="flex items-center gap-1 px-2.5 h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-xs font-semibold text-[#4a4f5e] shrink-0"
+          className="flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[11px] lg:text-xs font-semibold text-[#4a4f5e] shrink-0"
         >
-          {fullKeyboard ? <Minimize2 className="w-3.5 h-3.5" /> : <Maximize2 className="w-3.5 h-3.5" />}
+          {fullKeyboard ? <Minimize2 className="w-3 h-3 lg:w-3.5 lg:h-3.5" /> : <Maximize2 className="w-3 h-3 lg:w-3.5 lg:h-3.5" />}
           <span>{fullKeyboard ? t(language, 'full88') : t(language, 'autoZoom')}</span>
         </button>
 
@@ -531,10 +531,10 @@ export const TopBar: React.FC<TopBarProps> = ({
             type="button"
             onClick={onToggleTheme}
             aria-label={darkTheme ? 'Soft Paper Theme' : 'Dark Studio Theme'}
-            className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0"
+            className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0"
             title={darkTheme ? (language === 'vi' ? 'Nền giấy dịu mắt' : 'Soft Paper') : (language === 'vi' ? 'Nền tối Studio' : 'Dark Studio')}
           >
-            {darkTheme ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+            {darkTheme ? <Sun className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-amber-400" /> : <Moon className="w-3.5 h-3.5 lg:w-4 lg:h-4" />}
           </button>
         )}
 
@@ -543,15 +543,15 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenSettings}
           aria-label={t(language, 'settingsTitle')}
-          className="w-9 h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0"
+          className="w-7 h-7 sm:w-8 sm:h-8 lg:w-9 lg:h-9 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0"
         >
-          <Settings className="w-4 h-4" />
+          <Settings className="w-3.5 h-3.5 lg:w-4 lg:h-4" />
         </button>
       </div>
 
-      {/* Row 2: Scrubber Progress Bar + Wait Mode indicator */}
-      <div className="flex items-center gap-2 text-[11px] text-slate-400">
-        <span className="font-mono min-w-[78px]">
+      {/* Row 2: Slim Scrubber Progress Bar + Wait Mode indicator */}
+      <div className="flex items-center gap-1.5 lg:gap-2 text-[10px] lg:text-[11px] text-slate-400">
+        <span className="font-mono min-w-[66px] lg:min-w-[78px]">
           {formatTime(currentTimeSec)} / {formatTime(song.durationSec)}
         </span>
         <input
@@ -562,7 +562,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           value={Math.max(0, currentTimeSec)}
           onChange={(e) => onSeek(Number(e.target.value))}
           aria-label={t(language, 'timelineScrubber')}
-          className="flex-1 h-1.5 accent-violet-500 bg-[#2c2e3b] rounded-lg cursor-pointer"
+          className="flex-1 h-1 lg:h-1.5 accent-violet-500 bg-[#2c2e3b] rounded-lg cursor-pointer"
         />
         {practiceMode === 'wait' && waitingMidis.length > 0 && (
           <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold text-[10px]">

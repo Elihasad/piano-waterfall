@@ -78,22 +78,22 @@ export const ChordRibbon: React.FC<ChordRibbonProps> = React.memo(({
     : null;
 
   return (
-    <div className="w-full bg-[#f8f6f1] border-b border-[#e7e3d9] px-3 py-1.5 flex items-center justify-between gap-2 text-xs shrink-0 overflow-x-auto no-scrollbar">
-      <div className="flex items-center gap-2 min-w-0">
+    <div className="w-full bg-[#f8f6f1] border-b border-[#e7e3d9] px-2 sm:px-3 py-1 flex items-center justify-between gap-1.5 text-[11px] sm:text-xs shrink-0 overflow-x-auto no-scrollbar max-[height:460px]:hidden">
+      <div className="flex items-center gap-1.5 min-w-0">
         {keyLabel && (
-          <span className="px-2.5 py-0.5 rounded-full bg-white border border-[#e7e3d9] text-[#4a4f5e] font-semibold text-[11px] shrink-0">
+          <span className="px-2 py-0.5 rounded-full bg-white border border-[#e7e3d9] text-[#4a4f5e] font-semibold text-[10px] sm:text-[11px] shrink-0">
             {language === 'vi' ? 'Gam' : 'Key'}: <strong className="text-[#14151c]">{keyLabel}</strong>
           </span>
         )}
 
-        <div className="flex items-center gap-2 bg-[#eceefe] border border-[#4f46e5]/30 rounded-full px-3 py-0.5 shrink-0">
-          <span className="text-[11px] text-[#4f46e5] font-semibold font-mono">
+        <div className="flex items-center gap-1.5 bg-[#eceefe] border border-[#4f46e5]/30 rounded-full px-2.5 py-0.5 shrink-0">
+          <span className="text-[10px] text-[#4f46e5] font-semibold font-mono">
             M{current.measureNumber}
           </span>
-          <span className="text-sm font-extrabold text-[#14151c] tracking-tight">
+          <span className="text-xs sm:text-sm font-extrabold text-[#14151c] tracking-tight">
             {currentSymbol}
           </span>
-          <span className="text-[11px] text-[#4f46e5] font-mono font-semibold">{currentToneNames}</span>
+          <span className="text-[10px] sm:text-[11px] text-[#4f46e5] font-mono font-semibold">{currentToneNames}</span>
         </div>
 
         {nextSymbol && (

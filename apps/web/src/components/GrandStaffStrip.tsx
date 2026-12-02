@@ -209,13 +209,13 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, w, h);
 
-        // Staff vertical metrics
-        const compact = h < 102;
-        const lineGap = compact ? 6 : 6.8;
+        // Staff vertical metrics (compact on phone/tablet heights < 96px)
+        const compact = h < 96;
+        const lineGap = h < 82 ? 5.0 : compact ? 5.6 : 6.8;
         const halfStep = lineGap / 2;
-        const yTrebleTop = compact ? 13 : 16;
+        const yTrebleTop = h < 82 ? 10 : compact ? 12 : 16;
         const yTrebleBottom = yTrebleTop + lineGap * 4; // E4 (diatonic 30)
-        const yBassTop = yTrebleBottom + (compact ? 16 : 19); // A3 (diatonic 26)
+        const yBassTop = yTrebleBottom + (h < 82 ? 12 : compact ? 14 : 19); // A3 (diatonic 26)
         const yBassBottom = yBassTop + lineGap * 4; // G2 (diatonic 18)
 
         const gutterW = 94;
@@ -500,7 +500,7 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
   return (
     <div
       ref={containerRef}
-      className="w-full h-[96px] sm:h-[112px] shrink-0 select-none overflow-hidden cursor-ew-resize"
+      className="w-full h-[74px] sm:h-[86px] lg:h-[108px] shrink-0 select-none overflow-hidden cursor-ew-resize"
       title="Grand Staff Continuous View — drag horizontally to scrub"
     >
       <canvas
