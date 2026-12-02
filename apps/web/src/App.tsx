@@ -32,6 +32,7 @@ import {
   saveSong,
   seedDemoSongsIfEmpty,
 } from './core/storage';
+import { useScreenWakeLock } from './core/wakeLock';
 import type {
   AccompanimentStyleId,
   AppSettings,
@@ -180,6 +181,11 @@ export default function App() {
     connectMidi();
     return () => midiManagerRef.current?.disconnect();
   }, [connectMidi]);
+
+  // Keep mobile screen awake while actively playing or practicing hands-free in Wait Mode
+  useScreenWakeLock(
+    activeView === 'player' && (snapshot.isPlaying || snapshot.practiceMode === 'wait'),
+  );
 
   // Track active practice duration in 5-second ticks while playing
   useEffect(() => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BookOpen,
@@ -61,6 +61,14 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const totalMin = stats.totalSeconds > 0 ? Math.max(1, Math.round(stats.totalSeconds / 60)) : 0;
   const weekActivity = getLast7DaysActivity(stats);
   const maxWeekMin = Math.max(15, ...weekActivity.map((d) => d.minutes));
+  const recentSongsWithKeys = useMemo(
+    () =>
+      songs.slice(0, 4).map((s) => ({
+        song: s,
+        keyInfo: s.detectedKey ?? analyzeSongHarmony(s).key,
+      })),
+    [songs],
+  );
 
   const quickCards: Array<{
     view: AppView;
@@ -406,40 +414,37 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {songs.slice(0, 4).map((s) => {
-              const keyInfo = s.detectedKey ?? analyzeSongHarmony(s).key;
-              return (
-                <div
-                  key={s.id}
-                  className="paper-card rounded-2xl p-3.5 flex items-center justify-between gap-3"
-                >
-                  <div className="min-w-0">
-                    <div className="font-bold text-sm text-[#14151c] truncate">{s.title}</div>
-                    <div className="text-[11px] text-[#4a4f5e] mt-0.5">
-                      {keyInfo.label} · {s.measures.length} {isVi ? 'ô nhịp' : 'bars'} ·{' '}
-                      <span className="font-mono">{Math.round(s.defaultBpm)} BPM</span>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onArrangeSong(s)}
-                      className="px-2.5 py-1.5 rounded-full bg-[#eceefe] hover:bg-[#dfe2fd] text-[#4f46e5] text-xs font-semibold"
-                    >
-                      {isVi ? 'Đệm' : 'Chords'}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => onSelectSong(s)}
-                      className="px-3.5 py-1.5 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-xs font-semibold inline-flex items-center gap-1"
-                    >
-                      <Play className="w-3 h-3 fill-current" />
-                      {isVi ? 'Tập' : 'Play'}
-                    </button>
+            {recentSongsWithKeys.map(({ song: s, keyInfo }) => (
+              <div
+                key={s.id}
+                className="paper-card rounded-2xl p-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-sm text-[#14151c] truncate">{s.title}</div>
+                  <div className="text-[11px] text-[#4a4f5e] mt-0.5">
+                    {keyInfo.label} · {s.measures.length} {isVi ? 'ô nhịp' : 'bars'} ·{' '}
+                    <span className="font-mono">{Math.round(s.defaultBpm)} BPM</span>
                   </div>
                 </div>
-              );
-            })}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onArrangeSong(s)}
+                    className="px-2.5 py-1.5 rounded-full bg-[#eceefe] hover:bg-[#dfe2fd] text-[#4f46e5] text-xs font-semibold"
+                  >
+                    {isVi ? 'Đệm' : 'Chords'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectSong(s)}
+                    className="px-3.5 py-1.5 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-xs font-semibold inline-flex items-center gap-1"
+                  >
+                    <Play className="w-3 h-3 fill-current" />
+                    {isVi ? 'Tập' : 'Play'}
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         </div>
 

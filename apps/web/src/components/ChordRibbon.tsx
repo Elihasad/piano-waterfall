@@ -21,7 +21,24 @@ interface ChordRibbonProps {
   onReturnOriginal: () => void;
 }
 
-export const ChordRibbon: React.FC<ChordRibbonProps> = ({
+function findActiveChordIndex(chords: ChordEvent[], timeSec: number): number {
+  let lo = 0;
+  let hi = chords.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    const c = chords[mid];
+    if (timeSec < c.startTimeSec - 0.02) {
+      hi = mid - 1;
+    } else if (timeSec >= c.endTimeSec - 0.02) {
+      lo = mid + 1;
+    } else {
+      return mid;
+    }
+  }
+  return timeSec >= chords[chords.length - 1].startTimeSec ? chords.length - 1 : 0;
+}
+
+export const ChordRibbon: React.FC<ChordRibbonProps> = React.memo(({
   language,
   detectedKey,
   chords,
@@ -35,12 +52,7 @@ export const ChordRibbon: React.FC<ChordRibbonProps> = ({
   if (chords.length === 0) return null;
 
   const useSolfege = noteLabelMode === 'solfege';
-  let activeIdx = chords.findIndex(
-    (c) => currentTimeSec >= c.startTimeSec - 0.02 && currentTimeSec < c.endTimeSec - 0.02,
-  );
-  if (activeIdx === -1) {
-    activeIdx = currentTimeSec >= chords[chords.length - 1].startTimeSec ? chords.length - 1 : 0;
-  }
+  const activeIdx = findActiveChordIndex(chords, currentTimeSec);
 
   const current = chords[activeIdx];
   const next = chords[activeIdx + 1] ?? null;
@@ -114,4 +126,4 @@ export const ChordRibbon: React.FC<ChordRibbonProps> = ({
       )}
     </div>
   );
-};
+});

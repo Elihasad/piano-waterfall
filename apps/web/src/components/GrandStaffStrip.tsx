@@ -192,11 +192,13 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
         }
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-        const snap = p.clock ? p.clock.getSnapshot() : null;
-        const nowSec = snap ? snap.currentTimeSec : p.currentTimeSec;
-        const activeTranspose = snap ? snap.transpose : p.transpose;
-        const activeHands = snap ? snap.hands : p.hands;
-        const activeWaiting = snap ? snap.waitingMidis : p.waitingMidis;
+        const visual = p.clock ? p.clock.getVisualState() : null;
+        const nowSec = visual ? visual.currentTimeSec : p.currentTimeSec;
+        const activeTranspose = visual ? visual.transpose : p.transpose;
+        const activeHands = visual ? visual.hands : p.hands;
+        const waitingSet: ReadonlySet<number> = visual
+          ? visual.waitingMidis
+          : new Set(p.waitingMidis);
 
         const bg = p.darkTheme ? '#151722' : '#fbf9f4';
         const staffLineColor = p.darkTheme ? 'rgba(203, 213, 225, 0.28)' : 'rgba(30, 41, 59, 0.34)';
@@ -259,7 +261,6 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
 
         // Draw scrolling notes (O(log N + visible) binary search for locked 60-120fps)
         const useFlats = prefersFlats(p.detectedKey);
-        const waitingSet = new Set(activeWaiting);
         const secPerQuarter = 60 / Math.max(30, p.song.defaultBpm);
         const minVisibleSec = nowSec - pastWindowSec;
         const maxVisibleSec = nowSec + futureWindowSec;

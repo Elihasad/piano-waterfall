@@ -136,15 +136,18 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     let rafId = 0;
     let lastTs = performance.now();
     let lastUiReport = 0;
+    let wasPlaying = clock.getVisualState().isPlaying;
 
     // Background heartbeat so music continues smoothly when switching browser tabs
-    // (requestAnimationFrame pauses in hidden tabs, but setInterval + Web Audio lookahead keeps playing)
+    // (skip completely when paused to save mobile CPU & battery!)
     const bgTimer = window.setInterval(() => {
+      if (!clock.getVisualState().isPlaying) return;
       const now = performance.now();
       const elapsed = Math.max(0, (now - lastTs) / 1000);
       if (document.hidden || elapsed >= 0.25) {
         lastTs = now;
         const snap = clock.advance(Math.min(elapsed, 2.0));
+        wasPlaying = snap.isPlaying;
         onSnapshotTick(snap);
       }
     }, 200);
@@ -202,10 +205,12 @@ export const PianoStage: React.FC<PianoStageProps> = ({
         });
       }
 
-      if (now - lastUiReport > 100) {
+      // Only push 10Hz UI ticks while playing or on play->stop transition (eliminates idle React re-renders!)
+      if ((snap.isPlaying && now - lastUiReport > 100) || (wasPlaying && !snap.isPlaying)) {
         lastUiReport = now;
         onSnapshotTick(snap);
       }
+      wasPlaying = snap.isPlaying;
 
       rafId = requestAnimationFrame(frame);
     };

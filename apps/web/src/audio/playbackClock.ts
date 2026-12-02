@@ -561,11 +561,41 @@ export class PlaybackClock {
     return this.getSnapshot();
   }
 
+  /**
+   * Zero-allocation hot-path visual state reader for 60-120fps canvases (e.g. GrandStaffStrip).
+   */
+  getVisualState(): {
+    isPlaying: boolean;
+    currentTimeSec: number;
+    transpose: number;
+    hands: HandControlState;
+    waitingMidis: ReadonlySet<number>;
+  } {
+    return {
+      isPlaying: this.isPlaying,
+      currentTimeSec: this.currentTimeSec,
+      transpose: this.transpose,
+      hands: this.hands,
+      waitingMidis: this.waitingMidis,
+    };
+  }
+
   getSnapshot(): PlaybackSnapshot {
     const activeNotes: NoteEvent[] = [];
-    if (this.song) {
+    if (this.song && this.song.notes.length > 0) {
       const t = this.currentTimeSec;
-      for (const note of this.song.notes) {
+      const notes = this.song.notes;
+      // Binary search first candidate note (looking back up to 12s for sustained whole/tied notes)
+      const searchStart = t - 12;
+      let lo = 0;
+      let hi = notes.length;
+      while (lo < hi) {
+        const mid = (lo + hi) >>> 1;
+        if (notes[mid].startTimeSec < searchStart) lo = mid + 1;
+        else hi = mid;
+      }
+      for (let i = lo; i < notes.length; i++) {
+        const note = notes[i];
         if (note.startTimeSec > t) break;
         if (note.startTimeSec + note.durationSec > t) {
           const effectiveHand = resolveEffectiveHand(note, this.handSplitMode);

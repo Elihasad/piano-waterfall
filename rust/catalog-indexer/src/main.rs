@@ -355,10 +355,12 @@ fn main() {
     let elapsed = t0.elapsed().as_secs_f64();
     let mut ok_count = 0usize;
     let mut bad_count = 0usize;
+    let mut total_notes = 0usize;
     let mut updated_keys = 0usize;
     let mut key_dist: HashMap<&str, usize> = HashMap::new();
 
     for (entry, res) in entries.iter_mut().zip(analyses.iter()) {
+        total_notes += res.note_count;
         if res.file_ok {
             ok_count += 1;
         } else {
@@ -392,7 +394,10 @@ fn main() {
         elapsed,
         rate
     );
-    println!("Valid scores: {} | Unreadable/empty: {}", ok_count, bad_count);
+    println!(
+        "Valid scores: {} | Unreadable/empty: {} | Total notes analyzed: {}",
+        ok_count, bad_count, total_notes
+    );
     if update_file {
         println!("Updated key signatures in catalog JSON: {}", updated_keys);
     }
