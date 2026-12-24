@@ -8,13 +8,15 @@ export type HandSplitMode = 'auto' | 'pitch' | 'swap';
 
 export type NoteColorMode = 'hands' | 'pitch';
 
-export type SourceFormat = 'musicxml' | 'mscz' | 'midi' | 'pdf';
+export type SourceFormat = 'musicxml' | 'mscz' | 'midi' | 'pdf' | 'abc';
 
 export type Language = 'en' | 'vi';
 
 export type SoundPreset = 'grand' | 'studio' | 'bright' | 'electric';
 
 export type PracticeMode = 'listen' | 'wait';
+
+export type FingerNumber = 1 | 2 | 3 | 4 | 5;
 
 export interface NoteEvent {
   id: string;
@@ -26,6 +28,8 @@ export interface NoteEvent {
   velocity: number;
   hand: Hand;
   measureNumber: number;
+  /** Optional explicit or solver-assigned piano finger (1=thumb .. 5=pinky). */
+  finger?: FingerNumber;
 }
 
 export interface MeasureEvent {
@@ -135,6 +139,8 @@ export interface AppSettings {
   rightHandColor: string;
   noteColorMode?: NoteColorMode;
   showGrandStaff?: boolean;
+  showFingerings?: boolean;
+  acousticRealism?: boolean;
   leftHandVolume?: number;
   rightHandVolume?: number;
   reverbMix?: number;

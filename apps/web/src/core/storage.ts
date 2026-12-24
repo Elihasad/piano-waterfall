@@ -19,6 +19,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   rightHandColor: '#22d3ee',
   noteColorMode: 'hands',
   showGrandStaff: false,
+  showFingerings: true,
+  acousticRealism: true,
   leftHandVolume: 1.0,
   rightHandVolume: 1.0,
   reverbMix: 0.35,

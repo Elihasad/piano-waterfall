@@ -27,6 +27,7 @@ import {
   Home,
   Music2,
   Palette,
+  Hand as HandIcon,
 } from 'lucide-react';
 import { t } from '../core/i18n';
 import { midiToNoteLabel } from '../core/noteNames';
@@ -74,6 +75,8 @@ interface TopBarProps {
   rightHandColor?: string;
   noteColorMode?: NoteColorMode;
   showGrandStaff?: boolean;
+  showFingerings?: boolean;
+  acousticRealism?: boolean;
   leftHandVolume?: number;
   rightHandVolume?: number;
   reverbMix?: number;
@@ -146,6 +149,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   rightHandColor = '#22d3ee',
   noteColorMode = 'hands',
   showGrandStaff = false,
+  showFingerings = true,
+  acousticRealism = true,
   leftHandVolume = 1.0,
   rightHandVolume = 1.0,
   reverbMix = 0.35,
@@ -329,6 +334,27 @@ export const TopBar: React.FC<TopBarProps> = ({
           <span>{language === 'vi' ? 'Khuông nhạc' : 'Sheet'}</span>
         </button>
 
+        {/* Biomechanical 1-5 Auto Fingering Toggle */}
+        <button
+          type="button"
+          onClick={() => onUpdateDisplaySettings?.({ showFingerings: !showFingerings })}
+          aria-label={language === 'vi' ? 'Gợi ý ngón tay 1-5' : 'Auto 1-5 Fingerings'}
+          aria-pressed={showFingerings}
+          title={
+            language === 'vi'
+              ? 'Bật/tắt số ngón tay tự động 1–5 trên thác nốt, phím đàn & khuông nhạc'
+              : 'Toggle biomechanical 1–5 fingerings on waterfall, keys & staff'
+          }
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-bold shrink-0 border transition ${
+            showFingerings
+              ? 'bg-[#fef3c7] text-[#92400e] border-[#f59e0b]/60 shadow-sm'
+              : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+          }`}
+        >
+          <HandIcon className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+          <span>{language === 'vi' ? 'Ngón 1-5' : '1-5'}</span>
+        </button>
+
         {/* Studio Mixer & Hands Control Popover trigger (Explicit Mixer label!) */}
         <button
           type="button"
@@ -452,17 +478,17 @@ export const TopBar: React.FC<TopBarProps> = ({
           </button>
         </div>
 
-        {/* 1-Tap Fullscreen Focus Mode */}
+        {/* 1-Tap Zen Fullscreen Focus Mode */}
         {onToggleFocusMode && (
           <button
             type="button"
             onClick={onToggleFocusMode}
-            aria-label={language === 'vi' ? 'Toàn màn hình' : 'Fullscreen Focus'}
-            title={language === 'vi' ? 'Ẩn thanh điều khiển (Toàn màn hình)' : 'Hide controls (Fullscreen)'}
+            aria-label={language === 'vi' ? 'Chế độ Zen toàn màn hình' : 'Zen Focus Mode'}
+            title={language === 'vi' ? 'Chế độ Zen — ẩn thanh điều khiển (Esc để thoát)' : 'Zen Focus — hide controls (Esc to exit)'}
             className="flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-[11px] lg:text-xs font-semibold shrink-0 transition"
           >
             <Maximize2 className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
-            <span className="hidden sm:inline">{language === 'vi' ? 'Full' : 'Full'}</span>
+            <span className="hidden sm:inline">Zen</span>
           </button>
         )}
 
@@ -843,6 +869,22 @@ export const TopBar: React.FC<TopBarProps> = ({
               )}
 
               <label className="flex items-center justify-between cursor-pointer text-slate-200">
+                <span>
+                  {language === 'vi'
+                    ? 'Âm búa cơ & Cộng hưởng dây (Realism)'
+                    : 'Hammer, Damper & String Resonance'}
+                </span>
+                <input
+                  type="checkbox"
+                  checked={acousticRealism}
+                  onChange={(e) =>
+                    onUpdateDisplaySettings?.({ acousticRealism: e.target.checked })
+                  }
+                  className="w-4 h-4 accent-amber-500"
+                />
+              </label>
+
+              <label className="flex items-center justify-between cursor-pointer text-slate-200">
                 <span>{language === 'vi' ? 'Đếm nhịp vào bài (Count-In 1-2-3-4)' : 'Count-In (1-2-3-4 click)'}</span>
                 <input
                   type="checkbox"
@@ -1095,8 +1137,23 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          {/* Toggles: Falling Note Labels & Visual Effects */}
+          {/* Toggles: Fingerings, Falling Note Labels & Visual Effects */}
           <div className="space-y-2 pt-2 border-t border-[#2c2e3b]">
+            <label className="flex items-center justify-between cursor-pointer">
+              <span className="text-slate-200 font-medium">
+                {language === 'vi'
+                  ? 'Gợi ý ngón tay 1–5 tự động (Biomechanical)'
+                  : 'Biomechanical 1–5 Auto Fingerings'}
+              </span>
+              <input
+                type="checkbox"
+                checked={showFingerings}
+                onChange={(e) =>
+                  onUpdateDisplaySettings?.({ showFingerings: e.target.checked })
+                }
+                className="w-4 h-4 accent-amber-500"
+              />
+            </label>
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-slate-200 font-medium">
                 {language === 'vi' ? 'Tên nốt trên phím nhạc rơi' : 'Labels on falling notes'}

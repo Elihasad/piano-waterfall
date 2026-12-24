@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Pause, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
+import { ChevronDown, Hand, Music2, Pause, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
 import { MidiInputManager, type MidiDeviceState } from './audio/midiInput';
 import { PianoSynth } from './audio/pianoSynth';
 import { PlaybackClock, type PlaybackSnapshot } from './audio/playbackClock';
@@ -66,6 +66,7 @@ export default function App() {
     player.setPreset(loaded.soundPreset);
     player.setReverbMix?.(loaded.reverbMix ?? 0.35);
     player.setStringsPad?.(loaded.stringsPadEnabled ?? false, loaded.stringsPadVolume ?? 0.45);
+    player.setAcousticRealism?.(loaded.acousticRealism ?? true);
     clock.setHandSplitMode(loaded.handSplitMode ?? 'auto');
     clock.setHandVolumes(loaded.leftHandVolume ?? 1.0, loaded.rightHandVolume ?? 1.0);
     clock.setCountIn(loaded.countInEnabled ?? true);
@@ -282,6 +283,9 @@ export default function App() {
           updated.stringsPadVolume ?? 0.45,
         );
       }
+      if (partial.acousticRealism !== undefined) {
+        player.setAcousticRealism?.(updated.acousticRealism ?? true);
+      }
       if (partial.leftHandVolume !== undefined || partial.rightHandVolume !== undefined) {
         clock.setHandVolumes(updated.leftHandVolume ?? 1.0, updated.rightHandVolume ?? 1.0);
       }
@@ -467,6 +471,12 @@ export default function App() {
         }
       }
 
+      if (e.code === 'Escape' && focusMode) {
+        e.preventDefault();
+        setFocusMode(false);
+        return;
+      }
+
       if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
@@ -509,6 +519,7 @@ export default function App() {
     };
   }, [
     activeView,
+    focusMode,
     showSettings,
     showPracticePath,
     settings.qwertyPianoEnabled,
@@ -605,6 +616,8 @@ export default function App() {
                 rightHandColor={settings.rightHandColor ?? '#22d3ee'}
                 noteColorMode={settings.noteColorMode ?? 'hands'}
                 showGrandStaff={settings.showGrandStaff ?? false}
+                showFingerings={settings.showFingerings ?? true}
+                acousticRealism={settings.acousticRealism ?? true}
                 leftHandVolume={settings.leftHandVolume ?? 1.0}
                 rightHandVolume={settings.rightHandVolume ?? 1.0}
                 reverbMix={settings.reverbMix ?? 0.35}
@@ -698,34 +711,37 @@ export default function App() {
                   onReturnOriginal={handleReturnOriginal}
                 />
               )}
-              {(settings.showGrandStaff ?? false) && (
-                <GrandStaffStrip
-                  song={currentSong}
-                  clock={clock}
-                  transpose={snapshot.transpose}
-                  hands={snapshot.hands}
-                  handSplitMode={settings.handSplitMode ?? 'auto'}
-                  noteColorMode={settings.noteColorMode ?? 'hands'}
-                  leftHandColor={settings.leftHandColor ?? '#4ade80'}
-                  rightHandColor={settings.rightHandColor ?? '#22d3ee'}
-                  waitingMidis={snapshot.waitingMidis}
-                  detectedKey={liveHarmony.key}
-                  darkTheme={darkTheme}
-                  onSeek={handleSeek}
-                />
-              )}
             </>
           )}
 
-          {/* Ultra-minimal floating corner controls when in 100% Fullscreen Focus Mode */}
+          {/* Keep 60fps Live Grand Staff Strip available even in Zen Focus Mode */}
+          {(settings.showGrandStaff ?? false) && (
+            <GrandStaffStrip
+              song={currentSong}
+              clock={clock}
+              transpose={snapshot.transpose}
+              hands={snapshot.hands}
+              handSplitMode={settings.handSplitMode ?? 'auto'}
+              noteColorMode={settings.noteColorMode ?? 'hands'}
+              leftHandColor={settings.leftHandColor ?? '#4ade80'}
+              rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+              waitingMidis={snapshot.waitingMidis}
+              detectedKey={liveHarmony.key}
+              showFingerings={settings.showFingerings ?? true}
+              darkTheme={darkTheme}
+              onSeek={handleSeek}
+            />
+          )}
+
+          {/* Ultra-minimal OpenPiano-style floating pills in Zen Focus Mode */}
           {focusMode && (
-            <div className="pointer-events-none absolute top-2 left-2 right-2 z-30 safe-top flex items-center justify-between gap-2">
+            <div className="pointer-events-none absolute top-2 left-2 right-2 z-30 safe-top flex items-center justify-between gap-1.5">
               <div className="pointer-events-auto flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={handleTogglePlay}
                   aria-label={snapshot.isPlaying ? t(settings.language, 'pause') : t(settings.language, 'play')}
-                  className="w-10 h-10 flex items-center justify-center rounded-full bg-black/60 hover:bg-black/80 backdrop-blur border border-white/20 text-white shadow-lg active:scale-95 transition"
+                  className="w-9 h-9 flex items-center justify-center rounded-full bg-black/65 hover:bg-black/85 backdrop-blur border border-amber-300/40 text-amber-200 shadow-lg active:scale-95 transition"
                 >
                   {snapshot.isPlaying ? (
                     <Pause className="w-4 h-4 fill-current" />
@@ -737,22 +753,59 @@ export default function App() {
                   type="button"
                   onClick={handleRestart}
                   aria-label={t(settings.language, 'restart')}
-                  className="w-9 h-9 flex items-center justify-center rounded-full bg-black/55 hover:bg-black/80 backdrop-blur border border-white/15 text-white/90 shadow-lg active:scale-95 transition"
+                  className="w-8 h-8 flex items-center justify-center rounded-full bg-black/55 hover:bg-black/80 backdrop-blur border border-white/15 text-white/90 shadow-lg active:scale-95 transition"
                 >
-                  <SkipBack className="w-4 h-4" />
+                  <SkipBack className="w-3.5 h-3.5" />
                 </button>
+                <span className="hidden sm:inline-block px-2.5 py-1 rounded-full bg-black/50 backdrop-blur border border-white/10 text-[11px] font-medium text-white/90 max-w-[200px] truncate">
+                  {currentSong.title}
+                </span>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setFocusMode(false)}
-                aria-label={settings.language === 'vi' ? 'Hiện thanh điều khiển' : 'Show controls'}
-                className="pointer-events-auto inline-flex items-center gap-1.5 px-3 h-9 rounded-full bg-black/60 hover:bg-black/80 backdrop-blur border border-white/20 text-white text-xs font-semibold shadow-lg active:scale-95 transition"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>{settings.language === 'vi' ? 'Menu' : 'Controls'}</span>
-                <ChevronDown className="w-3.5 h-3.5" />
-              </button>
+              <div className="pointer-events-auto flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUpdateSettings({ showFingerings: !(settings.showFingerings ?? true) })
+                  }
+                  aria-label="Toggle 1-5 fingerings"
+                  className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full backdrop-blur border text-[11px] font-bold shadow-lg active:scale-95 transition ${
+                    (settings.showFingerings ?? true)
+                      ? 'bg-amber-500/25 border-amber-400/50 text-amber-200'
+                      : 'bg-black/55 border-white/15 text-white/75'
+                  }`}
+                >
+                  <Hand className="w-3 h-3" />
+                  <span>1-5</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUpdateSettings({ showGrandStaff: !(settings.showGrandStaff ?? false) })
+                  }
+                  aria-label="Toggle Grand Staff"
+                  className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full backdrop-blur border text-[11px] font-bold shadow-lg active:scale-95 transition ${
+                    (settings.showGrandStaff ?? false)
+                      ? 'bg-indigo-500/35 border-indigo-400/60 text-indigo-100'
+                      : 'bg-black/55 border-white/15 text-white/75'
+                  }`}
+                >
+                  <Music2 className="w-3 h-3" />
+                  <span className="hidden sm:inline">
+                    {settings.language === 'vi' ? 'Sheet' : 'Sheet'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFocusMode(false)}
+                  aria-label={settings.language === 'vi' ? 'Hiện thanh điều khiển' : 'Show controls'}
+                  className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-black/65 hover:bg-black/85 backdrop-blur border border-white/20 text-white text-[11px] font-semibold shadow-lg active:scale-95 transition"
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  <span>{settings.language === 'vi' ? 'Menu' : 'Menu'}</span>
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+              </div>
             </div>
           )}
 
@@ -770,6 +823,7 @@ export default function App() {
             rightHandColor={settings.rightHandColor ?? '#22d3ee'}
             noteColorMode={settings.noteColorMode ?? 'hands'}
             handSplitMode={settings.handSplitMode ?? 'auto'}
+            showFingerings={settings.showFingerings ?? true}
             effectsEnabled={settings.effectsEnabled}
             fullKeyboard={fullKeyboard}
             externalPressedMidis={externalPressedRef.current}

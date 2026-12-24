@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { RotateCcw, Star, Trophy, X } from 'lucide-react';
 import type { NotePlayer } from '../audio/pianoSynth';
 import type { PlaybackClock, PlaybackSnapshot, PracticeScoreState } from '../audio/playbackClock';
+import { computeSongFingerings } from '../core/fingering';
 import { computeAutoKeyRange, MAX_PIANO_MIDI, MIN_PIANO_MIDI } from '../core/noteNames';
 import type {
   HandSplitMode,
@@ -28,6 +29,7 @@ interface PianoStageProps {
   rightHandColor?: string;
   noteColorMode?: NoteColorMode;
   handSplitMode?: HandSplitMode;
+  showFingerings?: boolean;
   effectsEnabled: boolean;
   fullKeyboard: boolean;
   externalPressedMidis: Set<number>;
@@ -54,6 +56,7 @@ export const PianoStage: React.FC<PianoStageProps> = ({
   rightHandColor = '#22d3ee',
   noteColorMode = 'hands',
   handSplitMode = 'auto',
+  showFingerings = true,
   effectsEnabled,
   fullKeyboard,
   externalPressedMidis,
@@ -132,6 +135,11 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     [keyRange.startMidi, keyRange.endMidi, size.width, keyboardHeight],
   );
 
+  const fingerMap = useMemo(
+    () => (showFingerings ? computeSongFingerings(song, handSplitMode, transpose) : undefined),
+    [showFingerings, song, handSplitMode, transpose],
+  );
+
   useEffect(() => {
     let rafId = 0;
     let lastTs = performance.now();
@@ -193,6 +201,8 @@ export const PianoStage: React.FC<PianoStageProps> = ({
           rightHandColor,
           noteColorMode,
           handSplitMode,
+          showFingerings,
+          fingerMap,
           countInBeat: snap.countInBeat,
           effectsEnabled,
           loopEnabled: snap.loopEnabled,
@@ -236,6 +246,8 @@ export const PianoStage: React.FC<PianoStageProps> = ({
     rightHandColor,
     noteColorMode,
     handSplitMode,
+    showFingerings,
+    fingerMap,
     effectsEnabled,
     externalPressedMidis,
     onSnapshotTick,

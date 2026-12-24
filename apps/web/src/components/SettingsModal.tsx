@@ -61,6 +61,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [midiRemoteEnabled, setMidiRemoteEnabled] = useState(
     settings.midiRemoteEnabled ?? false,
   );
+  const [showFingerings, setShowFingerings] = useState(settings.showFingerings ?? true);
+  const [acousticRealism, setAcousticRealism] = useState(settings.acousticRealism ?? true);
 
   const isVi = language === 'vi';
 
@@ -79,6 +81,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       countInEnabled,
       stringsPadEnabled,
       midiRemoteEnabled,
+      showFingerings,
+      acousticRealism,
       handSplitMode,
       qwertyPianoEnabled,
     });
@@ -94,7 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-[#e7e3d9]">
           <h2 className="display-serif text-base font-bold text-[#14151c]">
             {t(language, 'settingsTitle')}{' '}
-            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.39</span>
+            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.40</span>
           </h2>
           <button
             type="button"
@@ -308,6 +312,44 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 type="checkbox"
                 checked={stringsPadEnabled}
                 onChange={(e) => setStringsPadEnabled(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <div>
+                <div className="font-semibold text-[#14151c]">
+                  {isVi ? 'Gợi ý ngón tay 1–5 tự động (Biomechanical)' : 'Biomechanical 1–5 Auto Fingerings'}
+                </div>
+                <div className="text-[10px] text-[#888d9c]">
+                  {isVi
+                    ? 'Tự tính ngón tay tối ưu trên thác nốt, phím đàn & khuông nhạc'
+                    : 'Auto-assign optimal 1–5 fingers on waterfall, keyboard & grand staff'}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={showFingerings}
+                onChange={(e) => setShowFingerings(e.target.checked)}
+                className="w-4 h-4 accent-[#4f46e5]"
+              />
+            </label>
+
+            <label className="flex items-center justify-between pt-2 border-t border-[#e7e3d9] cursor-pointer">
+              <div>
+                <div className="font-semibold text-[#14151c]">
+                  {isVi ? 'Âm búa cơ & Cộng hưởng dây đàn' : 'Hammer, Damper & String Resonance'}
+                </div>
+                <div className="text-[10px] text-[#888d9c]">
+                  {isVi
+                    ? 'Thêm độ thật tiếng búa gõ, nhả phím và cộng hưởng quãng 8/5'
+                    : 'Adds subtle felt hammer attack, damper key-off & sympathetic overtones'}
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={acousticRealism}
+                onChange={(e) => setAcousticRealism(e.target.checked)}
                 className="w-4 h-4 accent-[#4f46e5]"
               />
             </label>

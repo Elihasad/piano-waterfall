@@ -121,7 +121,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   Piano Waterfall
                 </div>
                 <div className="text-[10px] text-[#888d9c] font-medium mt-0.5">
-                  Studio · v1.3.39
+                  Studio · v1.3.40
                 </div>
               </div>
             </button>
@@ -241,7 +241,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="display-serif font-bold text-xs sm:text-sm text-[#14151c] truncate">
                   Piano Waterfall
                 </div>
-                <div className="text-[9px] text-[#888d9c]">v1.3.39</div>
+                <div className="text-[9px] text-[#888d9c]">v1.3.40</div>
               </div>
             </button>
 

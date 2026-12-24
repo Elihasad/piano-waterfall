@@ -7,6 +7,7 @@ export interface NotePlayer {
   getPreset(): SoundPreset;
   setReverbMix?(mix: number): void;
   setStringsPad?(enabled: boolean, volume?: number): void;
+  setAcousticRealism?(enabled: boolean): void;
   getAudioTime?(): number | null;
   playNote(
     midi: number,
@@ -123,6 +124,10 @@ export class PianoSynth implements NotePlayer {
   private reverbMix = 0.35;
   private stringsPadEnabled = false;
   private stringsPadVolume = 0.45;
+  private acousticRealism = true;
+  private hammerNoiseBuffer: AudioBuffer | null = null;
+  private damperNoiseBuffer: AudioBuffer | null = null;
+  private recentResonantNotes: Array<{ midi: number; until: number }> = [];
   private lastChordTime = -1;
   private chordNoteCount = 0;
 
@@ -238,6 +243,41 @@ export class PianoSynth implements NotePlayer {
     this.stringsPadEnabled = enabled;
     if (volume !== undefined) {
       this.stringsPadVolume = Math.max(0, Math.min(1, volume));
+    }
+  }
+
+  setAcousticRealism(enabled: boolean): void {
+    this.acousticRealism = enabled;
+  }
+
+  private ensureMechanicalBuffers(ctx: AudioContext): void {
+    if (!this.hammerNoiseBuffer) {
+      const len = Math.max(64, Math.floor(ctx.sampleRate * 0.032));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.sin(Math.min(1, t * 5) * Math.PI * 0.5) * Math.pow(1 - t, 2.8);
+        const white = Math.random() * 2 - 1;
+        lp += 0.22 * (white - lp);
+        data[i] = lp * env;
+      }
+      this.hammerNoiseBuffer = buf;
+    }
+    if (!this.damperNoiseBuffer) {
+      const len = Math.max(64, Math.floor(ctx.sampleRate * 0.048));
+      const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+      const data = buf.getChannelData(0);
+      let lp = 0;
+      for (let i = 0; i < len; i++) {
+        const t = i / len;
+        const env = Math.sin(t * Math.PI) * Math.pow(1 - t, 1.6);
+        const white = Math.random() * 2 - 1;
+        lp += 0.14 * (white - lp);
+        data[i] = lp * env;
+      }
+      this.damperNoiseBuffer = buf;
     }
   }
 
@@ -479,6 +519,11 @@ export class PianoSynth implements NotePlayer {
       return;
     }
 
+    // Acoustic Piano Mechanical & Sympathetic Resonance Realism (Hammer thump, Damper release, Overtones)
+    if (this.acousticRealism && this.voices.length < 52) {
+      this.playAcousticRealismLayer(ctx, clamped, now, holdDur, expressiveVel, safeGainMult);
+    }
+
     // 2. Steinway Concert Grand (4-Layer Multi-Velocity Offline)
     if (this.preset === 'grand') {
       const picks = this.selectSteinwayLayers(expressiveVel);
@@ -553,6 +598,159 @@ export class PianoSynth implements NotePlayer {
     }
 
     this.playFallbackSynth(ctx, clamped, now, holdDur, expressiveVel * safeGainMult);
+  }
+
+  private playAcousticRealismLayer(
+    ctx: AudioContext,
+    midi: number,
+    now: number,
+    holdDur: number,
+    vel: number,
+    gainMult: number,
+  ): void {
+    if (!this.lowShelf) return;
+    this.ensureMechanicalBuffers(ctx);
+
+    const isFelt = this.preset === 'bright';
+    const panVal = Math.max(-0.36, Math.min(0.36, ((midi - 60) / 36) * 0.34));
+
+    // 1. Hammer-on-felt tactile attack transient (subtle low-mid wooden body knock)
+    if (this.hammerNoiseBuffer && vel >= 0.22) {
+      const src = ctx.createBufferSource();
+      src.buffer = this.hammerNoiseBuffer;
+
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      const registerFreq = 165 + Math.max(0, Math.min(88, midi - 21)) * 2.4;
+      bp.frequency.setValueAtTime(isFelt ? registerFreq * 0.72 : registerFreq, now);
+      bp.Q.value = 1.4;
+
+      const g = ctx.createGain();
+      const thumpAmp = Math.min(0.065, Math.pow(vel, 1.6) * (isFelt ? 0.055 : 0.036) * gainMult);
+      g.gain.setValueAtTime(Math.max(0.0001, thumpAmp), now);
+
+      src.connect(bp);
+      bp.connect(g);
+      g.connect(this.lowShelf);
+
+      src.start(now);
+      src.stop(now + 0.036);
+      src.onended = () => {
+        bp.disconnect();
+        g.disconnect();
+      };
+    }
+
+    // 2. Damper felt key-off noise (scheduled at release time for medium/sustained notes)
+    if (this.damperNoiseBuffer && holdDur >= 0.18 && vel >= 0.28 && midi < 88) {
+      const releaseAt = now + holdDur;
+      const src = ctx.createBufferSource();
+      src.buffer = this.damperNoiseBuffer;
+
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.setValueAtTime(isFelt ? 520 : 680, releaseAt);
+
+      const g = ctx.createGain();
+      const relAmp = Math.min(0.032, vel * (isFelt ? 0.026 : 0.017) * gainMult);
+      g.gain.setValueAtTime(Math.max(0.0001, relAmp), releaseAt);
+
+      src.connect(lp);
+      lp.connect(g);
+      g.connect(this.lowShelf);
+
+      src.start(releaseAt);
+      src.stop(releaseAt + 0.052);
+      const voice: ActiveVoice = {
+        startTime: releaseAt,
+        endTime: releaseAt + 0.06,
+        stop: () => {
+          try {
+            src.stop();
+          } catch {
+            // already stopped
+          }
+        },
+      };
+      this.voices.push(voice);
+      src.onended = () => {
+        const idx = this.voices.indexOf(voice);
+        if (idx >= 0) this.voices.splice(idx, 1);
+        lp.disconnect();
+        g.disconnect();
+      };
+    }
+
+    // 3. Sympathetic String Resonance (excites shared octave/fifth partials when other strings are open)
+    this.recentResonantNotes = this.recentResonantNotes.filter((n) => n.until > now);
+    if (this.voices.length < 36 && holdDur >= 0.22 && midi >= 33 && midi <= 84) {
+      let resonantFreq: number | null = null;
+      for (const active of this.recentResonantNotes) {
+        const diff = Math.abs(active.midi - midi);
+        if (diff === 12 || diff === 24) {
+          resonantFreq = midiToFrequency(Math.max(active.midi, midi));
+          break;
+        }
+        if (diff === 7 || diff === 19) {
+          resonantFreq = midiToFrequency(Math.min(active.midi, midi)) * 3;
+          break;
+        }
+      }
+
+      if (resonantFreq && resonantFreq <= 3200) {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(resonantFreq, now);
+
+        const g = ctx.createGain();
+        const peak = Math.min(0.026, vel * 0.022 * gainMult);
+        const tailEnd = now + Math.min(holdDur + 0.85, 2.4);
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.linearRampToValueAtTime(Math.max(0.0005, peak), now + 0.055);
+        g.gain.exponentialRampToValueAtTime(0.0001, tailEnd);
+
+        osc.connect(g);
+        let panner: StereoPannerNode | null = null;
+        if (typeof ctx.createStereoPanner === 'function') {
+          panner = ctx.createStereoPanner();
+          panner.pan.value = -panVal * 0.6;
+          g.connect(panner);
+          panner.connect(this.lowShelf);
+        } else {
+          g.connect(this.lowShelf);
+        }
+
+        osc.start(now);
+        osc.stop(tailEnd + 0.03);
+        const voice: ActiveVoice = {
+          startTime: now,
+          endTime: tailEnd + 0.05,
+          stop: () => {
+            try {
+              const t = ctx.currentTime;
+              g.gain.cancelScheduledValues(t);
+              g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+              g.gain.exponentialRampToValueAtTime(0.0001, t + 0.04);
+              osc.stop(t + 0.05);
+            } catch {
+              // already stopped
+            }
+          },
+        };
+        this.voices.push(voice);
+        osc.onended = () => {
+          const idx = this.voices.indexOf(voice);
+          if (idx >= 0) this.voices.splice(idx, 1);
+          g.disconnect();
+          panner?.disconnect();
+        };
+      }
+    }
+
+    this.recentResonantNotes.push({ midi, until: now + holdDur + 0.4 });
+    if (this.recentResonantNotes.length > 16) {
+      this.recentResonantNotes.shift();
+    }
   }
 
   private playWarmStringsLayer(
@@ -906,6 +1104,7 @@ export class PianoSynth implements NotePlayer {
       this.mutedByStop = true;
     }
     const active = this.voices.splice(0);
+    this.recentResonantNotes = [];
     for (const v of active) {
       v.stop();
     }

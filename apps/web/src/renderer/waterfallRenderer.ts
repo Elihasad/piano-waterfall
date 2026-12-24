@@ -1,7 +1,9 @@
+import { computeSongFingerings } from '../core/fingering';
 import { clampMidi, midiToNoteLabel } from '../core/noteNames';
 import { resolveEffectiveHand } from '../core/parsers/handSeparation';
 import { resolveNoteBarColor } from '../core/pitchColors';
 import type {
+  FingerNumber,
   Hand,
   HandControlState,
   HandSplitMode,
@@ -72,6 +74,8 @@ export interface WaterfallFrameParams {
   rightHandColor?: string;
   noteColorMode?: NoteColorMode;
   handSplitMode?: HandSplitMode;
+  showFingerings?: boolean;
+  fingerMap?: ReadonlyMap<string, FingerNumber>;
   countInBeat?: number | null;
   effectsEnabled: boolean;
   loopEnabled: boolean;
@@ -127,6 +131,8 @@ export function renderWaterfallFrame(
     rightHandColor = '#22d3ee',
     noteColorMode = 'hands',
     handSplitMode = 'auto',
+    showFingerings = false,
+    fingerMap,
     countInBeat = null,
     effectsEnabled,
     loopEnabled,
@@ -197,6 +203,9 @@ export function renderWaterfallFrame(
 
   // 5. Falling notes + active key tracking
   const activeKeyColors = new Map<number, string>();
+  const activeKeyFingers = new Map<number, { finger: FingerNumber; hand: Hand; waiting: boolean }>();
+  const resolvedFingers =
+    showFingerings ? (fingerMap ?? computeSongFingerings(song, handSplitMode, transpose)) : null;
   const windowStart = currentTimeSec - 0.05;
   const windowEnd = currentTimeSec + lookAheadSec + 0.2;
 
@@ -253,6 +262,16 @@ export function renderWaterfallFrame(
     const barHeight = barBottom - barTop;
 
     const isHit = note.startTimeSec <= currentTimeSec && noteEnd > currentTimeSec;
+    const isWaitNote =
+      waitingMidis.has(pitchedMidi) && Math.abs(note.startTimeSec - currentTimeSec) < 0.09;
+    const noteFinger = resolvedFingers?.get(note.id);
+    if ((isHit || isWaitNote) && noteFinger !== undefined) {
+      activeKeyFingers.set(pitchedMidi, {
+        finger: noteFinger,
+        hand: effectiveHand,
+        waiting: isWaitNote,
+      });
+    }
     if (isHit) {
       activeKeyColors.set(pitchedMidi, baseColor);
       if (effectsEnabled && isPlaying && particles.length < 180 && Math.random() < 0.45) {
@@ -310,8 +329,12 @@ export function renderWaterfallFrame(
     ctx.stroke();
     ctx.restore();
 
-    // Render crisp note name on falling bars when enabled
-    if (showFallingNoteLabels && noteLabelMode !== 'off' && barHeight >= 4) {
+    // Render crisp note name & biomechanical 1-5 finger badge on falling bars
+    const finger = resolvedFingers?.get(note.id);
+    const hasNoteLabel = showFallingNoteLabels && noteLabelMode !== 'off' && barHeight >= 4;
+    const centerX = barX + barW / 2;
+
+    if (hasNoteLabel) {
       const label = midiToNoteLabel(pitchedMidi, noteLabelMode, false);
       const isSharp = label.length >= 2;
       const fontSize = keyRect.isBlack
@@ -321,7 +344,6 @@ export function renderWaterfallFrame(
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
 
-      const centerX = barX + barW / 2;
       const labelY = barHeight > 24 ? barBottom - 10 : barTop + barHeight / 2;
 
       if (keyRect.isBlack) {
@@ -334,6 +356,32 @@ export function renderWaterfallFrame(
       } else {
         ctx.fillStyle = '#062026';
         ctx.fillText(label, centerX, labelY, Math.max(barW - 1, 14));
+      }
+    }
+
+    if (finger !== undefined && barW >= 8) {
+      const canShowAlongsideLabel = hasNoteLabel && barHeight >= 28;
+      const canShowSolo = !hasNoteLabel && barHeight >= 11;
+      if (canShowAlongsideLabel || canShowSolo) {
+        const badgeR = Math.max(4.8, Math.min(keyRect.isBlack ? 5.6 : 6.8, barW * 0.36));
+        const badgeY = canShowAlongsideLabel
+          ? Math.max(barTop + badgeR + 2, barBottom - 25)
+          : barTop + barHeight / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(centerX, badgeY, badgeR, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(12, 14, 22, 0.78)';
+        ctx.fill();
+        ctx.lineWidth = 1;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.stroke();
+
+        ctx.fillStyle = '#fef08a';
+        ctx.font = `800 ${Math.max(8, Math.round(badgeR * 1.45))}px system-ui, -apple-system, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(finger), centerX, badgeY + 0.5);
+        ctx.restore();
       }
     }
   }
@@ -456,6 +504,28 @@ export function renderWaterfallFrame(
       ctx.fillStyle = activeColor || manual || waiting ? '#0f172a' : isC ? '#0f172a' : '#64748b';
       ctx.fillText(text, key.x + key.width / 2, key.height - 5, key.width - 1);
     }
+
+    // Active / waiting finger badge on white key
+    const keyFinger = activeKeyFingers.get(key.midi);
+    if (keyFinger && key.width >= 10) {
+      const r = Math.max(5.5, Math.min(8, key.width * 0.36));
+      const cx = key.x + key.width / 2;
+      const cy = Math.min(key.height - 20, Math.max(r + 4, key.height * 0.72));
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = keyFinger.waiting ? '#1e1b4b' : '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = keyFinger.waiting ? '#fde047' : '#ffffff';
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `800 ${Math.max(8, Math.round(r * 1.35))}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(keyFinger.finger), cx, cy + 0.5);
+      ctx.restore();
+    }
   }
 
   for (const key of layout.keys) {
@@ -489,6 +559,28 @@ export function renderWaterfallFrame(
       ctx.textBaseline = 'bottom';
       ctx.fillStyle = waiting ? '#0f172a' : '#e2e8f0';
       ctx.fillText(text, key.x + key.width / 2, key.height - 4, key.width + 2);
+    }
+
+    // Active / waiting finger badge on black key
+    const blackFinger = activeKeyFingers.get(key.midi);
+    if (blackFinger && key.width >= 8) {
+      const r = Math.max(4.8, Math.min(6.8, key.width * 0.44));
+      const cx = key.x + key.width / 2;
+      const cy = Math.max(r + 3, key.height * 0.45);
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 1.1;
+      ctx.strokeStyle = '#fde047';
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.font = `800 ${Math.max(7.5, Math.round(r * 1.4))}px system-ui, -apple-system, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(blackFinger.finger), cx, cy + 0.5);
+      ctx.restore();
     }
   }
 

@@ -2,8 +2,16 @@ import type { Song } from '../types';
 import { parseMusicXml, parseMxlBuffer } from './musicXmlParser';
 import { parseMidiBuffer } from './midiParser';
 import { parseMscx, parseMsczBuffer } from './msczParser';
+import { parseAbcNotation } from './abcParser';
 
-export { parseMusicXml, parseMxlBuffer, parseMidiBuffer, parseMscx, parseMsczBuffer };
+export {
+  parseMusicXml,
+  parseMxlBuffer,
+  parseMidiBuffer,
+  parseMscx,
+  parseMsczBuffer,
+  parseAbcNotation,
+};
 
 export async function parseSongFile(file: File): Promise<Song> {
   const name = file.name || 'Untitled';
@@ -29,8 +37,12 @@ export async function parseSongFile(file: File): Promise<Song> {
     const buffer = await file.arrayBuffer();
     return parseMidiBuffer(buffer, name);
   }
+  if (lower.endsWith('.abc')) {
+    const text = await file.text();
+    return parseAbcNotation(text, name.replace(/\.abc$/i, ''));
+  }
 
   throw new Error(
-    `Không hỗ trợ định dạng file "${name}". Vui lòng chọn .mscz, .mscx, .musicxml, .xml, .mxl, .mid hoặc .pdf.`,
+    `Không hỗ trợ định dạng file "${name}". Vui lòng chọn .mscz, .mscx, .musicxml, .xml, .mxl, .mid, .abc hoặc .pdf.`,
   );
 }

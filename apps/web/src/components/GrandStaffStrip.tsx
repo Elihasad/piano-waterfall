@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { PlaybackClock } from '../audio/playbackClock';
+import { computeSongFingerings } from '../core/fingering';
 import { clampMidi } from '../core/noteNames';
 import { resolveEffectiveHand } from '../core/parsers/handSeparation';
 import { resolveNoteBarColor } from '../core/pitchColors';
@@ -23,6 +24,7 @@ interface GrandStaffStripProps {
   rightHandColor: string;
   waitingMidis: number[];
   detectedKey?: DetectedKey;
+  showFingerings?: boolean;
   darkTheme?: boolean;
   onSeek?: (timeSec: number) => void;
 }
@@ -111,6 +113,7 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
   rightHandColor,
   waitingMidis,
   detectedKey,
+  showFingerings = true,
   darkTheme = true,
   onSeek,
 }) => {
@@ -135,6 +138,7 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
     rightHandColor,
     waitingMidis,
     detectedKey,
+    showFingerings,
     darkTheme,
     size,
   });
@@ -150,6 +154,7 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
     rightHandColor,
     waitingMidis,
     detectedKey,
+    showFingerings,
     darkTheme,
     size,
   };
@@ -261,6 +266,9 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
 
         // Draw scrolling notes (O(log N + visible) binary search for locked 60-120fps)
         const useFlats = prefersFlats(p.detectedKey);
+        const fingerMap = p.showFingerings
+          ? computeSongFingerings(p.song, p.handSplitMode, activeTranspose)
+          : null;
         const secPerQuarter = 60 / Math.max(30, p.song.defaultBpm);
         const minVisibleSec = nowSec - pastWindowSec;
         const maxVisibleSec = nowSec + futureWindowSec;
@@ -393,6 +401,27 @@ export const GrandStaffStrip: React.FC<GrandStaffStripProps> = ({
             ctx.textAlign = 'right';
             ctx.textBaseline = 'middle';
             ctx.fillText(acc === '#' ? '♯' : '♭', x - 6, y);
+          }
+
+          // Classical Sheet Music Finger Engraving (1-5 above treble, below bass)
+          if (fingerMap) {
+            const fNum = fingerMap.get(note.id);
+            if (fNum !== undefined) {
+              ctx.fillStyle = isWaiting
+                ? '#f59e0b'
+                : isHit
+                  ? handOrPitchColor
+                  : p.darkTheme
+                    ? '#cbd5e1'
+                    : '#475569';
+              ctx.font = `700 ${compact ? 8.5 : 9.5}px Georgia, "Times New Roman", serif`;
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              const fy = isRight
+                ? Math.max(6, Math.min(yTrebleTop - 5, y - 9))
+                : Math.min(h - 6, Math.max(yBassBottom + 6, y + 10));
+              ctx.fillText(String(fNum), x, fy);
+            }
           }
         }
 
