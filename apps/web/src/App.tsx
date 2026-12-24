@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Hand, Music2, Pause, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, ChevronDown, Hand, Loader2, Music2, Pause, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
 import { MidiInputManager, type MidiDeviceState } from './audio/midiInput';
 import { PianoSynth } from './audio/pianoSynth';
 import { PlaybackClock, type PlaybackSnapshot } from './audio/playbackClock';
@@ -45,6 +45,7 @@ import type {
 import { DEMO_SONGS } from './data/demoSongs';
 
 const LABEL_CYCLE: NoteLabelMode[] = ['letters', 'solfege', 'off'];
+const LazyPianoStage3D = lazy(() => import('./components/PianoStage3D'));
 
 export default function App() {
   const player = useMemo(() => new PianoSynth(), []);
@@ -566,6 +567,10 @@ export default function App() {
             handleUpdateSettings({ showGrandStaff: true });
             setActiveView('player');
           }}
+          onOpen3DStagePlayer={() => {
+            handleUpdateSettings({ stageMode: '3d' });
+            setActiveView('player');
+          }}
           onOpenMixerPlayer={() => {
             setRequestedPopover('hands');
             setActiveView('player');
@@ -618,6 +623,7 @@ export default function App() {
                 showGrandStaff={settings.showGrandStaff ?? false}
                 showFingerings={settings.showFingerings ?? true}
                 acousticRealism={settings.acousticRealism ?? true}
+                stageMode={settings.stageMode ?? '2d'}
                 leftHandVolume={settings.leftHandVolume ?? 1.0}
                 rightHandVolume={settings.rightHandVolume ?? 1.0}
                 reverbMix={settings.reverbMix ?? 0.35}
@@ -766,6 +772,23 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() =>
+                    handleUpdateSettings({
+                      stageMode: (settings.stageMode ?? '2d') === '3d' ? '2d' : '3d',
+                    })
+                  }
+                  aria-label="Toggle 3D Stage"
+                  className={`inline-flex items-center gap-1 px-2.5 h-8 rounded-full backdrop-blur border text-[11px] font-bold shadow-lg active:scale-95 transition ${
+                    (settings.stageMode ?? '2d') === '3d'
+                      ? 'bg-amber-400/25 border-amber-300/60 text-amber-200'
+                      : 'bg-black/55 border-white/15 text-white/80'
+                  }`}
+                >
+                  <Box className="w-3 h-3" />
+                  <span>{(settings.stageMode ?? '2d') === '3d' ? '3D' : '2D'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
                     handleUpdateSettings({ showFingerings: !(settings.showFingerings ?? true) })
                   }
                   aria-label="Toggle 1-5 fingerings"
@@ -809,32 +832,83 @@ export default function App() {
             </div>
           )}
 
-          <PianoStage
-            language={settings.language}
-            song={currentSong}
-            clock={clock}
-            player={player}
-            transpose={snapshot.transpose}
-            noteLabelMode={settings.noteLabelMode}
-            showKeyLabels={settings.showKeyLabels}
-            showFallingNoteLabels={settings.showFallingNoteLabels ?? true}
-            keyboardLabelMode={settings.keyboardLabelMode ?? 'c-only'}
-            leftHandColor={settings.leftHandColor ?? '#4ade80'}
-            rightHandColor={settings.rightHandColor ?? '#22d3ee'}
-            noteColorMode={settings.noteColorMode ?? 'hands'}
-            handSplitMode={settings.handSplitMode ?? 'auto'}
-            showFingerings={settings.showFingerings ?? true}
-            effectsEnabled={settings.effectsEnabled}
-            fullKeyboard={fullKeyboard}
-            externalPressedMidis={externalPressedRef.current}
-            score={snapshot.score}
-            isSongFinished={
-              !snapshot.isPlaying && snapshot.currentTimeSec >= currentSong.durationSec - 0.02
-            }
-            onRestart={handleRestart}
-            onUserNotePlayed={handleUserNoteRecorded}
-            onSnapshotTick={setSnapshot}
-          />
+          {(settings.stageMode ?? '2d') === '3d' ? (
+            <Suspense
+              fallback={
+                <div className="flex-1 w-full h-full bg-[#0a090d] flex flex-col items-center justify-center gap-2.5 text-amber-200/90">
+                  <Loader2 className="w-6 h-6 animate-spin text-amber-300" />
+                  <span className="text-xs font-semibold tracking-wide">
+                    {settings.language === 'vi'
+                      ? 'Đang dựng sân khấu Piano 3D...'
+                      : 'Preparing 3D Concert Piano...'}
+                  </span>
+                </div>
+              }
+            >
+              <LazyPianoStage3D
+                language={settings.language}
+                song={currentSong}
+                clock={clock}
+                player={player}
+                leftHandColor={settings.leftHandColor ?? '#4ade80'}
+                rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+                noteColorMode={settings.noteColorMode ?? 'hands'}
+                handSplitMode={settings.handSplitMode ?? 'auto'}
+                show3dHands={settings.show3dHands ?? true}
+                show3dWaterfall={settings.show3dWaterfall ?? true}
+                cameraPreset={settings.camera3dPreset ?? 'angle'}
+                cinematic={settings.cinematic3d ?? false}
+                externalPressedMidis={externalPressedRef.current}
+                score={snapshot.score}
+                isSongFinished={
+                  !snapshot.isPlaying && snapshot.currentTimeSec >= currentSong.durationSec - 0.02
+                }
+                onChangeCameraPreset={(preset) =>
+                  handleUpdateSettings({ camera3dPreset: preset })
+                }
+                onToggle3dHands={() =>
+                  handleUpdateSettings({ show3dHands: !(settings.show3dHands ?? true) })
+                }
+                onToggle3dWaterfall={() =>
+                  handleUpdateSettings({ show3dWaterfall: !(settings.show3dWaterfall ?? true) })
+                }
+                onToggleCinematic={() =>
+                  handleUpdateSettings({ cinematic3d: !(settings.cinematic3d ?? false) })
+                }
+                onSwitchTo2D={() => handleUpdateSettings({ stageMode: '2d' })}
+                onRestart={handleRestart}
+                onUserNotePlayed={handleUserNoteRecorded}
+                onSnapshotTick={setSnapshot}
+              />
+            </Suspense>
+          ) : (
+            <PianoStage
+              language={settings.language}
+              song={currentSong}
+              clock={clock}
+              player={player}
+              transpose={snapshot.transpose}
+              noteLabelMode={settings.noteLabelMode}
+              showKeyLabels={settings.showKeyLabels}
+              showFallingNoteLabels={settings.showFallingNoteLabels ?? true}
+              keyboardLabelMode={settings.keyboardLabelMode ?? 'c-only'}
+              leftHandColor={settings.leftHandColor ?? '#4ade80'}
+              rightHandColor={settings.rightHandColor ?? '#22d3ee'}
+              noteColorMode={settings.noteColorMode ?? 'hands'}
+              handSplitMode={settings.handSplitMode ?? 'auto'}
+              showFingerings={settings.showFingerings ?? true}
+              effectsEnabled={settings.effectsEnabled}
+              fullKeyboard={fullKeyboard}
+              externalPressedMidis={externalPressedRef.current}
+              score={snapshot.score}
+              isSongFinished={
+                !snapshot.isPlaying && snapshot.currentTimeSec >= currentSong.durationSec - 0.02
+              }
+              onRestart={handleRestart}
+              onUserNotePlayed={handleUserNoteRecorded}
+              onSnapshotTick={setSnapshot}
+            />
+          )}
 
           {showPracticePath && (
             <PracticePathDrawer

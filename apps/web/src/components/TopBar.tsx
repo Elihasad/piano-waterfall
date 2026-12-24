@@ -28,6 +28,7 @@ import {
   Music2,
   Palette,
   Hand as HandIcon,
+  Box,
 } from 'lucide-react';
 import { t } from '../core/i18n';
 import { midiToNoteLabel } from '../core/noteNames';
@@ -42,6 +43,7 @@ import type {
   PracticeMode,
   Song,
   SoundPreset,
+  StageMode,
 } from '../core/types';
 
 const COLOR_PRESETS: Array<{ name: string; left: string; right: string }> = [
@@ -77,6 +79,7 @@ interface TopBarProps {
   showGrandStaff?: boolean;
   showFingerings?: boolean;
   acousticRealism?: boolean;
+  stageMode?: StageMode;
   leftHandVolume?: number;
   rightHandVolume?: number;
   reverbMix?: number;
@@ -151,6 +154,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   showGrandStaff = false,
   showFingerings = true,
   acousticRealism = true,
+  stageMode = '2d',
   leftHandVolume = 1.0,
   rightHandVolume = 1.0,
   reverbMix = 0.35,
@@ -316,6 +320,29 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <Usb className={`w-3 h-3 lg:w-3.5 lg:h-3.5 ${midiConnected ? 'text-[#2f9e6c]' : 'text-[#888d9c]'}`} />
           <span>{practiceMode === 'wait' ? t(language, 'modeWait') : t(language, 'modeListen')}</span>
+        </button>
+
+        {/* 2D Waterfall <-> 3D Concert Upright Piano Stage Toggle */}
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateDisplaySettings?.({ stageMode: stageMode === '3d' ? '2d' : '3d' })
+          }
+          aria-label={language === 'vi' ? 'Chuyển chế độ Sân khấu 3D' : 'Toggle 3D Concert Stage'}
+          aria-pressed={stageMode === '3d'}
+          title={
+            language === 'vi'
+              ? 'Chuyển đổi giữa Thác nốt 2D và Sân khấu Piano 3D lộ máy búa + Tay 3D'
+              : 'Switch between 2D Waterfall and 3D Open-Front Concert Piano Stage'
+          }
+          className={`flex items-center gap-1 px-2 lg:px-2.5 h-7 sm:h-8 lg:h-9 rounded-full text-[11px] lg:text-xs font-extrabold shrink-0 border transition ${
+            stageMode === '3d'
+              ? 'bg-[#14151c] text-amber-300 border-amber-400/70 shadow-sm'
+              : 'bg-[#fef9e7] text-[#9a6700] border-[#e5c158]/60 hover:bg-[#fcf0c8]'
+          }`}
+        >
+          <Box className="w-3 h-3 lg:w-3.5 lg:h-3.5" />
+          <span>{stageMode === '3d' ? '3D ON' : '3D'}</span>
         </button>
 
         {/* Live Grand Staff Sheet Toggle (MuseScore Continuous View) — placed prominently! */}

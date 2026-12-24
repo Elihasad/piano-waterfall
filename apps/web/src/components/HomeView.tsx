@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import {
   ArrowRight,
   BookOpen,
+  Box,
   Clock,
   Compass,
   Flame,
@@ -35,6 +36,7 @@ interface HomeViewProps {
   onSelectSong: (song: Song) => void;
   onArrangeSong: (song: Song) => void;
   onOpenGrandStaffPlayer?: () => void;
+  onOpen3DStagePlayer?: () => void;
   onOpenMixerPlayer?: () => void;
   onOpenColorDisplayPlayer?: () => void;
   onOpenFavoritesLibrary?: () => void;
@@ -49,6 +51,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSelectSong,
   onArrangeSong,
   onOpenGrandStaffPlayer,
+  onOpen3DStagePlayer,
   onOpenMixerPlayer,
   onOpenColorDisplayPlayer,
   onOpenFavoritesLibrary,
@@ -164,6 +167,17 @@ export const HomeView: React.FC<HomeViewProps> = ({
                   {isVi ? `Tiếp tục tập: ${currentSong.title}` : `Continue: ${currentSong.title}`}
                 </span>
               </button>
+
+              {onOpen3DStagePlayer && (
+                <button
+                  type="button"
+                  onClick={onOpen3DStagePlayer}
+                  className="px-3.5 py-2 sm:px-4 lg:px-5 lg:py-2.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-100 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+                >
+                  <Box className="w-3.5 h-3.5 text-amber-300" />
+                  {isVi ? 'Sân khấu 3D' : '3D Stage'}
+                </button>
+              )}
 
               <button
                 type="button"

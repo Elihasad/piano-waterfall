@@ -8,6 +8,10 @@ export type HandSplitMode = 'auto' | 'pitch' | 'swap';
 
 export type NoteColorMode = 'hands' | 'pitch';
 
+export type StageMode = '2d' | '3d';
+
+export type Camera3DPreset = 'auto' | 'angle' | 'overhead' | 'keylevel' | 'firstperson';
+
 export type SourceFormat = 'musicxml' | 'mscz' | 'midi' | 'pdf' | 'abc';
 
 export type Language = 'en' | 'vi';
@@ -141,6 +145,11 @@ export interface AppSettings {
   showGrandStaff?: boolean;
   showFingerings?: boolean;
   acousticRealism?: boolean;
+  stageMode?: StageMode;
+  show3dHands?: boolean;
+  show3dWaterfall?: boolean;
+  camera3dPreset?: Camera3DPreset;
+  cinematic3d?: boolean;
   leftHandVolume?: number;
   rightHandVolume?: number;
   reverbMix?: number;

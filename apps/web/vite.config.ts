@@ -17,6 +17,9 @@ export default defineConfig({
           if (id.includes('node_modules/pdfjs-dist')) {
             return 'vendor-pdf';
           }
+          if (id.includes('node_modules/three')) {
+            return 'vendor-three';
+          }
         },
       },
     },
