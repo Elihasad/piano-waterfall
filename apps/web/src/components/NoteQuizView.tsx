@@ -83,22 +83,22 @@ export const NoteQuizView: React.FC<NoteQuizViewProps> = ({ language, song, play
   const targetName = currentNote ? `${formatPitchClass(currentNote.midi)}${octave}` : 'C4';
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 pb-20 lg:pb-8">
-      <div className="max-w-3xl mx-auto space-y-3.5 sm:space-y-4">
-        {/* Hero */}
-        <div className="theory-hero rounded-2xl lg:rounded-[1.75rem] p-3.5 sm:p-5 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-2.5">
-          <div>
-            <div className="text-[11px] font-medium text-teal-100/90 flex items-center gap-1.5">
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-4 pb-20 lg:pb-8">
+      <div className="max-w-3xl mx-auto space-y-3">
+        {/* Compact Quiz Header */}
+        <div className="theory-hero rounded-2xl lg:rounded-[1.5rem] p-3 sm:p-4 text-white shadow-lg flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <div className="hidden sm:flex text-[11px] font-medium text-teal-100/90 items-center gap-1.5">
               <GraduationCap className="w-3.5 h-3.5" />
-              {isVi ? 'Luyện Đọc & Nghe Nốt Trong Ngữ Cảnh Bài Hát' : 'Song-Context Note Reading & Ear Quiz'}
+              {isVi ? 'Luyện Đọc & Nghe Nốt' : 'Note Reading & Ear Quiz'}
             </div>
-            <h1 className="display-serif text-xl sm:text-2xl lg:text-3xl font-semibold mt-0.5">
+            <h1 className="display-serif text-lg sm:text-2xl font-semibold truncate">
               {song.title}
             </h1>
           </div>
 
-          <div className="flex items-center gap-2 text-xs">
-            <span className="text-white/80">{isVi ? 'Đoạn ô nhịp:' : 'Bars:'}</span>
+          <div className="flex items-center gap-1.5 text-xs shrink-0">
+            <span className="text-white/80">{isVi ? 'Ô:' : 'Bars:'}</span>
             <input
               type="number"
               min={1}
@@ -110,7 +110,7 @@ export const NoteQuizView: React.FC<NoteQuizViewProps> = ({ language, song, play
                 if (v > toBar) setToBar(v);
                 setNoteIdx(0);
               }}
-              className="w-14 px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-white font-mono text-center"
+              className="w-12 px-1.5 py-1 rounded-lg bg-white/15 border border-white/25 text-white font-mono text-center"
             />
             <span>–</span>
             <input
@@ -123,7 +123,7 @@ export const NoteQuizView: React.FC<NoteQuizViewProps> = ({ language, song, play
                 setToBar(v);
                 setNoteIdx(0);
               }}
-              className="w-14 px-2 py-1 rounded-lg bg-white/15 border border-white/25 text-white font-mono text-center"
+              className="w-12 px-1.5 py-1 rounded-lg bg-white/15 border border-white/25 text-white font-mono text-center"
             />
           </div>
         </div>

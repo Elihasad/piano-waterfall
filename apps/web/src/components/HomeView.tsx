@@ -121,50 +121,52 @@ export const HomeView: React.FC<HomeViewProps> = ({
   ];
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 lg:py-5 pb-20 lg:pb-10">
-      <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4 lg:space-y-6">
-        {/* MuseKey Editorial Dark Hero */}
-        <div className="staff-hero rounded-2xl lg:rounded-[1.75rem] p-4 sm:p-5 lg:p-8 text-white shadow-lg relative overflow-hidden">
-          <div className="relative z-10 max-w-2xl space-y-2 sm:space-y-2.5 lg:space-y-3">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-teal-200">
-              <Compass className="w-3 h-3" />
-              {isVi ? 'Piano Waterfall Studio · 100% Offline' : 'Piano Waterfall Studio · 100% Offline'}
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-4 lg:py-5 pb-20 lg:pb-10">
+      <div className="max-w-5xl mx-auto space-y-3 sm:space-y-4 lg:space-y-5">
+        {/* Compact Mobile-First Studio Hero */}
+        <div className="staff-hero rounded-2xl lg:rounded-[1.5rem] p-3.5 sm:p-5 lg:p-6 text-white shadow-lg relative overflow-hidden">
+          <div className="relative z-10 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div className="space-y-1 sm:space-y-1.5 min-w-0 max-w-xl">
+              <div className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[11px] font-semibold text-teal-200">
+                <Compass className="w-3 h-3" />
+                {isVi ? 'Piano Waterfall Studio · 100% Offline' : 'Piano Waterfall Studio · 100% Offline'}
+              </div>
+
+              <h1 className="display-serif text-lg sm:text-2xl lg:text-3xl font-semibold leading-snug">
+                {isVi ? (
+                  <>
+                    Tập Piano & Đệm Hát{' '}
+                    <span className="bg-gradient-to-r from-[#a5b4ff] via-[#c4b5fd] to-[#5eead4] bg-clip-text text-transparent">
+                      100% Offline
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    Practice Piano & Chords{' '}
+                    <span className="bg-gradient-to-r from-[#a5b4ff] via-[#c4b5fd] to-[#5eead4] bg-clip-text text-transparent">
+                      100% Offline
+                    </span>
+                  </>
+                )}
+              </h1>
+
+              <p className="hidden sm:block text-xs lg:text-sm text-slate-300 leading-relaxed">
+                {isVi
+                  ? '10.500+ bản nhạc sẵn có, thác nốt 60fps, sân khấu 3D, tự tính ngón 1–5 & Đệm Hát Studio.'
+                  : '10,500+ offline scores, 60fps waterfall, 3D stage, auto 1–5 fingerings & Accompaniment Studio.'}
+              </p>
             </div>
 
-            <h1 className="display-serif text-xl sm:text-3xl lg:text-5xl font-semibold leading-tight">
-              {isVi ? (
-                <>
-                  Tập Piano & Đệm Hát từ{' '}
-                  <span className="bg-gradient-to-r from-[#a5b4ff] via-[#c4b5fd] to-[#5eead4] bg-clip-text text-transparent">
-                    những bản nhạc bạn yêu thích
-                  </span>
-                </>
-              ) : (
-                <>
-                  Learn Piano & Chords from{' '}
-                  <span className="bg-gradient-to-r from-[#a5b4ff] via-[#c4b5fd] to-[#5eead4] bg-clip-text text-transparent">
-                    the music you love
-                  </span>
-                </>
-              )}
-            </h1>
-
-            <p className="text-xs sm:text-sm lg:text-base text-slate-300 leading-relaxed">
-              {isVi
-                ? 'Chọn một bài trong thư viện để tập ngay với phím rơi 60fps, lộ trình 4 ô nhịp, hoặc mở Đệm Hát Studio & Lý Thuyết Nhạc Lý.'
-                : 'Pick a song to practice with 60fps falling notes, 4-bar Practice Path, Accompaniment Arranger, and interactive Music Theory.'}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => onNavigate('player')}
-                className="px-3.5 py-2 sm:px-4 lg:px-5 lg:py-2.5 rounded-full text-xs sm:text-sm font-bold text-white inline-flex items-center gap-1.5 shadow-lg transition hover:opacity-95 max-w-full"
+                className="flex-1 sm:flex-none px-3.5 py-2 sm:px-4 rounded-full text-xs sm:text-sm font-bold text-white inline-flex items-center justify-center gap-1.5 shadow-lg transition hover:opacity-95 active:scale-[0.98] min-w-0 max-w-full"
                 style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)' }}
               >
                 <Play className="w-3.5 h-3.5 fill-current shrink-0" />
                 <span className="truncate">
-                  {isVi ? `Tiếp tục tập: ${currentSong.title}` : `Continue: ${currentSong.title}`}
+                  {isVi ? `Tiếp tục: ${currentSong.title}` : `Continue: ${currentSong.title}`}
                 </span>
               </button>
 
@@ -172,20 +174,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
                 <button
                   type="button"
                   onClick={onOpen3DStagePlayer}
-                  className="px-3.5 py-2 sm:px-4 lg:px-5 lg:py-2.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-100 text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm transition"
+                  className="px-3 py-2 sm:px-3.5 rounded-full bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/45 text-amber-100 text-xs font-bold inline-flex items-center gap-1.5 shadow-sm transition active:scale-[0.98]"
                 >
-                  <Box className="w-3.5 h-3.5 text-amber-300" />
-                  {isVi ? 'Sân khấu 3D' : '3D Stage'}
+                  <Box className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                  <span>{isVi ? '3D Stage' : '3D Stage'}</span>
                 </button>
               )}
 
               <button
                 type="button"
                 onClick={() => onNavigate('library')}
-                className="px-3.5 py-2 sm:px-4 lg:px-5 lg:py-2.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 transition"
+                className="px-3 py-2 sm:px-3.5 rounded-full bg-white/15 hover:bg-white/25 border border-white/20 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition active:scale-[0.98]"
               >
-                <Upload className="w-3.5 h-3.5" />
-                {isVi ? 'Nhập MIDI / .mscz / PDF' : 'Import MIDI / .mscz / PDF'}
+                <Upload className="w-3.5 h-3.5 shrink-0" />
+                <span>{isVi ? 'Nhập nhạc' : 'Import'}</span>
               </button>
             </div>
           </div>
@@ -378,33 +380,33 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
 
-        {/* 4 Clear Navigation Cards */}
-        <div className="space-y-2.5">
+        {/* 4 Clear Navigation Cards (2x2 compact grid on mobile, airy cards on desktop) */}
+        <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="display-serif text-xl font-semibold text-[#14151c]">
+            <h2 className="display-serif text-base sm:text-lg lg:text-xl font-semibold text-[#14151c]">
               {isVi ? 'Bạn muốn bắt đầu từ đâu?' : 'Where would you like to start?'}
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
             {quickCards.map((card) => (
               <button
                 key={card.view}
                 type="button"
                 onClick={() => onNavigate(card.view)}
-                className="paper-card rounded-2xl p-4 text-left flex items-start gap-3.5 hover:border-[#4f46e5]/50 transition group"
+                className="paper-card rounded-xl sm:rounded-2xl p-2.5 sm:p-4 text-left flex flex-col sm:flex-row items-start gap-2 sm:gap-3.5 hover:border-[#4f46e5]/50 active:scale-[0.98] transition group"
               >
-                <div className={`w-11 h-11 rounded-xl ${card.accent} flex items-center justify-center shrink-0`}>
+                <div className={`w-8 h-8 sm:w-10 sm:h-10 rounded-lg sm:rounded-xl ${card.accent} flex items-center justify-center shrink-0`}>
                   {card.icon}
                 </div>
-                <div className="flex-1 min-w-0 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h3 className="font-bold text-sm text-[#14151c] group-hover:text-[#4f46e5] transition">
+                <div className="flex-1 min-w-0 space-y-0.5 sm:space-y-1 w-full">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <h3 className="font-bold text-xs sm:text-sm text-[#14151c] group-hover:text-[#4f46e5] transition truncate">
                       {isVi ? card.titleVi : card.titleEn}
                     </h3>
-                    <ArrowRight className="w-4 h-4 text-[#888d9c] group-hover:text-[#4f46e5] group-hover:translate-x-0.5 transition shrink-0" />
+                    <ArrowRight className="w-3.5 h-3.5 text-[#888d9c] group-hover:text-[#4f46e5] group-hover:translate-x-0.5 transition shrink-0" />
                   </div>
-                  <p className="text-xs text-[#4a4f5e] leading-relaxed">
+                  <p className="hidden sm:block text-xs text-[#4a4f5e] leading-relaxed">
                     {isVi ? card.descVi : card.descEn}
                   </p>
                 </div>
@@ -464,8 +466,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
 
-        {/* 3-Step Workflow Strip */}
-        <div className="paper-card rounded-2xl p-4 sm:p-5">
+        {/* 3-Step Workflow Strip (shown on tablet/desktop to keep mobile crisp & uncluttered) */}
+        <div className="hidden sm:block paper-card rounded-2xl p-4 sm:p-5">
           <h2 className="display-serif text-lg font-semibold text-[#14151c] mb-3">
             {isVi ? 'Quy trình tập nhanh trong 3 bước' : 'Get started in 3 simple steps'}
           </h2>

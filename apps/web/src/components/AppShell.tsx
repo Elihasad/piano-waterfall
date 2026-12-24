@@ -121,7 +121,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                   Piano Waterfall
                 </div>
                 <div className="text-[10px] text-[#888d9c] font-medium mt-0.5">
-                  Studio · v1.3.41
+                  Studio · v1.3.42
                 </div>
               </div>
             </button>
@@ -241,7 +241,7 @@ export const AppShell: React.FC<AppShellProps> = ({
                 <div className="display-serif font-bold text-xs sm:text-sm text-[#14151c] truncate">
                   Piano Waterfall
                 </div>
-                <div className="text-[9px] text-[#888d9c]">v1.3.41</div>
+                <div className="text-[9px] text-[#888d9c]">v1.3.42</div>
               </div>
             </button>
 
@@ -286,9 +286,9 @@ export const AppShell: React.FC<AppShellProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 min-w-[46px] min-h-[38px] px-1 py-0.5 rounded-lg text-[9.5px] font-semibold transition ${
+                  className={`flex flex-col items-center justify-center gap-0.5 min-w-[46px] min-h-[42px] px-1.5 py-1 rounded-xl text-[9.5px] font-semibold transition active:scale-95 ${
                     active
-                      ? 'bg-[#eceefe] text-[#4f46e5]'
+                      ? 'bg-[#eceefe] text-[#4f46e5] shadow-sm'
                       : 'text-[#64697a] active:bg-[#f3f0e8]'
                   }`}
                 >

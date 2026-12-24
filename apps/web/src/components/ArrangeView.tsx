@@ -127,21 +127,21 @@ export const ArrangeView: React.FC<ArrangeViewProps> = ({
   };
 
   return (
-    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-3 sm:py-4 pb-20 lg:pb-8">
-      <div className="max-w-5xl mx-auto space-y-3.5 sm:space-y-4">
-        {/* Indigo-Violet-Teal MuseKey Arranger Hero */}
-        <div className="arrange-hero rounded-2xl lg:rounded-[1.75rem] p-3.5 sm:p-5 lg:p-7 text-white shadow-lg flex flex-col sm:flex-row sm:items-end justify-between gap-3">
-          <div className="space-y-1">
-            <div className="text-[11px] font-medium text-indigo-100/90 flex items-center gap-1.5">
+    <div className="flex-1 overflow-y-auto bg-[#f8f6f1] px-2.5 sm:px-4 lg:px-6 py-2.5 sm:py-4 pb-20 lg:pb-8">
+      <div className="max-w-5xl mx-auto space-y-3">
+        {/* Compact Mobile-First Arranger Header */}
+        <div className="arrange-hero rounded-2xl lg:rounded-[1.5rem] p-3 sm:p-4 lg:p-5 text-white shadow-lg flex flex-wrap items-center justify-between gap-2.5">
+          <div className="space-y-0.5 min-w-0">
+            <div className="hidden sm:flex text-[11px] font-medium text-indigo-100/90 items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               {isVi ? 'Đệm Hát Studio · 11 Style Ballad, Jazz, Bolero & Chạy Gam' : 'Accompaniment Arranger · 11 Styles'}
             </div>
-            <h1 className="display-serif text-xl sm:text-2xl lg:text-4xl font-semibold">
+            <h1 className="display-serif text-lg sm:text-2xl lg:text-3xl font-semibold truncate">
               {isVi ? 'Phối Đệm Hát Piano' : 'Piano Arranger'}
             </h1>
-            <p className="text-xs sm:text-sm text-indigo-100/90 max-w-xl">
+            <p className="hidden sm:block text-xs text-indigo-100/90 max-w-xl">
               {isVi
-                ? 'Tự tách hợp âm từ MIDI, chọn vòng hợp âm chuẩn, hoặc dán lời bài hát [Am]Mưa buồn... để tạo bài đệm 2 tay.'
+                ? 'Tự tách hợp âm từ MIDI, chọn vòng hợp âm chuẩn, hoặc dán [Am]Lời bài hát...'
                 : 'Auto-extract chords from MIDI, pick a progression, or paste [Chord]Lyric sheets.'}
             </p>
           </div>

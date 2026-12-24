@@ -115,6 +115,15 @@ html.theme-dark .bg-\[\#eceefe\] {
 .display-serif {
   font-family: 'Fraunces', 'Georgia', ui-serif, serif;
   letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid rgba(79, 70, 229, 0.55);
+  outline-offset: 2px;
 }
 
 .staff-hero {
