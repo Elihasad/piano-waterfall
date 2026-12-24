@@ -1014,6 +1014,7 @@ export default function App() {
                 }}
                 onSwitchTo2D={() => handleUpdateSettings({ stageMode: '2d' })}
                 onTogglePlay={handleTogglePlay}
+                onStepMeasure={handleStepMeasure}
                 onRestart={handleRestart}
                 onUserNotePlayed={handleUserNoteRecorded}
                 onSnapshotTick={setSnapshot}

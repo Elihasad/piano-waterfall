@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Repeat,
   Sliders,
+  SlidersHorizontal,
   Sparkles,
   Library,
   Settings,
@@ -31,6 +32,7 @@ import {
   Box,
   Wrench,
   Video,
+  X,
 } from 'lucide-react';
 import { t } from '../core/i18n';
 import { midiToNoteLabel } from '../core/noteNames';
@@ -198,11 +200,11 @@ export const TopBar: React.FC<TopBarProps> = ({
   onClearRequestedPopover,
 }) => {
   const isVi = language === 'vi';
-  const [openPopover, setOpenPopover] = useState<'hands' | 'tools' | 'sound' | 'display' | null>(
-    requestedPopover,
-  );
+  const [openPopover, setOpenPopover] = useState<
+    'hands' | 'tools' | 'sound' | 'display' | 'mobile-sheet' | null
+  >(requestedPopover);
+  const [mobileSheetTab, setMobileSheetTab] = useState<'practice' | 'mixer' | 'display'>('practice');
 
-  // Desktop mouse-wheel + left/right chevron scroll support (never traps controls off-screen!)
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
   const [canScrollRight, setCanScrollRight] = useState(false);
@@ -238,9 +240,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   };
 
   const scrollToolbarBy = (delta: number) => {
-    const el = toolbarRef.current;
-    if (!el) return;
-    el.scrollBy({ left: delta, behavior: 'smooth' });
+    toolbarRef.current?.scrollBy({ left: delta, behavior: 'smooth' });
   };
 
   useEffect(() => {
@@ -277,16 +277,95 @@ export const TopBar: React.FC<TopBarProps> = ({
   const hasActiveTool = loopEnabled || transpose !== 0 || metronomeEnabled;
 
   return (
-    <header className="relative z-20 safe-top bg-white border-b border-[#e7e3d9] px-1.5 sm:px-2 lg:px-3 pt-1 lg:pt-1.5 pb-1 select-none text-[#14151c]">
-      {/* Row 1: Grouped Zero-Clip Studio Toolbar + Mouse-Wheel & Chevron Scroll Guard */}
-      <div className="relative flex items-center">
-        {/* Left Scroll Chevron Cue (only appears when scrolled right) */}
+    <header className="relative z-20 safe-top bg-[#11121a]/95 backdrop-blur-md border-b border-white/10 px-2 sm:px-2.5 lg:px-3 pt-1.5 pb-1.5 select-none text-slate-100">
+      {/* MOBILE NATIVE HEADER (< md): Zero horizontal scrolling, zero overlapping arrows! */}
+      <div className="flex md:hidden items-center gap-1.5 pb-1.5">
+        {onOpenHome && (
+          <button
+            type="button"
+            onClick={onOpenHome}
+            aria-label={isVi ? 'Trang chủ' : 'Home'}
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 shrink-0 active:scale-95 transition"
+          >
+            <Home className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={onOpenLibrary}
+          title={song.title}
+          className="flex-1 min-w-0 flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white/8 hover:bg-white/14 border border-white/10 text-slate-100 active:scale-[0.99] transition"
+        >
+          <Library className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+          <span className="text-xs font-semibold truncate">{song.title}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            onUpdateDisplaySettings?.({ stageMode: stageMode === '3d' ? '2d' : '3d' })
+          }
+          aria-pressed={stageMode === '3d'}
+          className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-extrabold shrink-0 border transition active:scale-95 ${
+            stageMode === '3d'
+              ? 'bg-amber-400/20 text-amber-200 border-amber-300/60'
+              : 'bg-white/8 text-amber-200/90 border-white/12'
+          }`}
+        >
+          <Box className="w-3.5 h-3.5" />
+          <span>{stageMode === '3d' ? '3D' : '2D'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
+          aria-pressed={showGrandStaff}
+          aria-label={isVi ? 'Khuông nhạc' : 'Sheet'}
+          className={`w-8 h-8 flex items-center justify-center rounded-full shrink-0 border transition active:scale-95 ${
+            showGrandStaff
+              ? 'bg-indigo-500 text-white border-indigo-400'
+              : 'bg-white/8 text-slate-200 border-white/10'
+          }`}
+        >
+          <Music2 className="w-3.5 h-3.5" />
+        </button>
+
+        <button
+          type="button"
+          onClick={() =>
+            setOpenPopover(openPopover === 'mobile-sheet' ? null : 'mobile-sheet')
+          }
+          aria-label={isVi ? 'Bảng điều khiển Studio' : 'Studio Controls'}
+          className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold shrink-0 border transition active:scale-95 ${
+            openPopover === 'mobile-sheet' || hasActiveTool
+              ? 'bg-indigo-500/30 text-indigo-100 border-indigo-400/60'
+              : 'bg-white/10 text-slate-100 border-white/12'
+          }`}
+        >
+          <SlidersHorizontal className="w-3.5 h-3.5" />
+        </button>
+
+        {onToggleFocusMode && (
+          <button
+            type="button"
+            onClick={onToggleFocusMode}
+            aria-label={isVi ? 'Chế độ Zen' : 'Zen Focus'}
+            className="w-8 h-8 flex items-center justify-center rounded-full bg-white/12 hover:bg-white/20 border border-white/15 text-white shrink-0 active:scale-95 transition"
+          >
+            <Maximize2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+      </div>
+
+      {/* DESKTOP & TABLET DARK STUDIO TOOLBAR (>= md): Non-overlapping scroll arrows + mouse-wheel scroll! */}
+      <div className="hidden md:flex items-center gap-1 pb-1.5">
         {canScrollLeft && (
           <button
             type="button"
             onClick={() => scrollToolbarBy(-220)}
             aria-label={isVi ? 'Cuộn trái' : 'Scroll left'}
-            className="absolute left-0 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 border border-[#e7e3d9] shadow-md flex items-center justify-center text-[#14151c] hover:bg-[#eceefe] transition"
+            className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white shrink-0 transition"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -296,7 +375,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           ref={toolbarRef}
           onScroll={updateScrollArrows}
           onWheel={handleToolbarWheel}
-          className="flex items-center justify-between gap-1 lg:gap-1.5 w-full overflow-x-auto no-scrollbar pb-1 touch-pan-x"
+          className="flex-1 min-w-0 flex items-center justify-between gap-1.5 overflow-x-auto no-scrollbar touch-pan-x"
         >
           {/* Cluster A: Navigation + Transport */}
           <div className="flex items-center gap-1 shrink-0">
@@ -306,7 +385,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 onClick={onOpenHome}
                 aria-label={isVi ? 'Trang chủ' : 'Home'}
                 title={isVi ? 'Trang chủ' : 'Home'}
-                className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[#4a4f5e] shrink-0 transition"
+                className="w-8 h-8 flex items-center justify-center rounded-full bg-white/8 hover:bg-white/15 border border-white/10 text-slate-200 shrink-0 transition"
               >
                 <Home className="w-3.5 h-3.5" />
               </button>
@@ -317,21 +396,20 @@ export const TopBar: React.FC<TopBarProps> = ({
               onClick={onOpenLibrary}
               aria-label={t(language, 'libraryBtn')}
               title={song.title}
-              className="flex items-center gap-1 px-2 sm:px-2.5 h-7 sm:h-8 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] active:scale-95 text-[#14151c] shrink-0 transition"
+              className="flex items-center gap-1.5 px-2.5 h-8 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 active:scale-95 text-slate-100 shrink-0 transition"
             >
-              <Library className="w-3.5 h-3.5 text-[#4f46e5] shrink-0" />
-              <span className="text-[11px] font-bold max-w-[82px] sm:max-w-[116px] lg:max-w-[144px] truncate">
+              <Library className="w-3.5 h-3.5 text-indigo-400 shrink-0" />
+              <span className="text-[11px] font-bold max-w-[116px] lg:max-w-[150px] truncate">
                 {song.title}
               </span>
             </button>
 
-            {/* Tight Transport Capsule */}
-            <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full p-0.5 shrink-0">
+            <div className="flex items-center gap-0.5 bg-white/6 border border-white/10 rounded-full p-0.5 shrink-0">
               <button
                 type="button"
                 onClick={onRestart}
                 aria-label={t(language, 'restart')}
-                className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-[#edeae2] active:scale-95 text-[#4a4f5e]"
+                className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/12 active:scale-95 text-slate-300"
               >
                 <SkipBack className="w-3 h-3" />
               </button>
@@ -339,7 +417,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onStepMeasure(-1)}
                 aria-label={t(language, 'prevMeasure')}
-                className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-[#edeae2] active:scale-95 text-[#4a4f5e]"
+                className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/12 active:scale-95 text-slate-300"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -347,10 +425,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={onTogglePlay}
                 aria-label={isPlaying ? t(language, 'pause') : t(language, 'play')}
-                className="w-7 h-6 sm:w-8 sm:h-7 flex items-center justify-center rounded-full bg-[#14151c] hover:bg-[#2a2d3d] active:scale-95 text-white shadow-sm"
+                className="w-8 h-7 flex items-center justify-center rounded-full bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/60 active:scale-95 text-amber-200 shadow-sm"
               >
                 {isPlaying ? (
-                  <Pause className="w-3.5 h-3.5" />
+                  <Pause className="w-3.5 h-3.5 fill-current" />
                 ) : (
                   <Play className="w-3.5 h-3.5 ml-0.5 fill-current" />
                 )}
@@ -359,16 +437,15 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onStepMeasure(1)}
                 aria-label={t(language, 'nextMeasure')}
-                className="w-6 h-6 sm:w-7 sm:h-7 flex items-center justify-center rounded-full hover:bg-[#edeae2] active:scale-95 text-[#4a4f5e]"
+                className="w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/12 active:scale-95 text-slate-300"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Cluster B: Primary Stage, Practice Mode & Tempo */}
+          {/* Cluster B: Stage Mode, Sheet, Fingerings, Practice Mode, BPM, Note Labels */}
           <div className="flex items-center gap-1 shrink-0">
-            {/* 2D <-> 3D Concert Stage */}
             <button
               type="button"
               onClick={() =>
@@ -376,74 +453,70 @@ export const TopBar: React.FC<TopBarProps> = ({
               }
               aria-label={isVi ? 'Chuyển chế độ Sân khấu 3D' : 'Toggle 3D Concert Stage'}
               aria-pressed={stageMode === '3d'}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-extrabold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-extrabold shrink-0 border transition ${
                 stageMode === '3d'
-                  ? 'bg-[#14151c] text-amber-300 border-amber-400/70 shadow-sm'
-                  : 'bg-[#fef9e7] text-[#9a6700] border-[#e5c158]/60 hover:bg-[#fcf0c8]'
+                  ? 'bg-amber-400/20 text-amber-200 border-amber-300/70 shadow-sm'
+                  : 'bg-white/8 text-amber-200/85 border-white/12 hover:bg-white/15'
               }`}
             >
               <Box className="w-3 h-3" />
-              <span>{stageMode === '3d' ? '3D' : '3D'}</span>
+              <span>3D</span>
             </button>
 
-            {/* Live Grand Staff Sheet */}
             <button
               type="button"
               onClick={() => onUpdateDisplaySettings?.({ showGrandStaff: !showGrandStaff })}
               aria-label={isVi ? 'Bản nhạc 5 dòng' : 'Grand Staff Sheet'}
               aria-pressed={showGrandStaff}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
                 showGrandStaff
-                  ? 'bg-[#4f46e5] text-white border-[#4f46e5] shadow-sm'
-                  : 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/35 hover:bg-[#dfe2fd]'
+                  ? 'bg-indigo-500 text-white border-indigo-400 shadow-sm'
+                  : 'bg-white/8 text-indigo-200 border-white/12 hover:bg-white/15'
               }`}
             >
               <Music2 className="w-3 h-3" />
-              <span>{isVi ? 'Sheet' : 'Sheet'}</span>
+              <span>Sheet</span>
             </button>
 
-            {/* Biomechanical 1-5 Auto Fingerings */}
             <button
               type="button"
               onClick={() => onUpdateDisplaySettings?.({ showFingerings: !showFingerings })}
               aria-label={isVi ? 'Gợi ý ngón tay 1-5' : 'Auto 1-5 Fingerings'}
               aria-pressed={showFingerings}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2 h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
                 showFingerings
-                  ? 'bg-[#fef3c7] text-[#92400e] border-[#f59e0b]/60'
-                  : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/50'
+                  : 'bg-white/8 text-slate-300 border-white/10 hover:bg-white/15'
               }`}
             >
               <HandIcon className="w-3 h-3" />
               <span>1-5</span>
             </button>
 
-            {/* Practice Mode: Listen vs Wait (MIDI) */}
             <button
               type="button"
               onClick={() => onPracticeModeChange(practiceMode === 'listen' ? 'wait' : 'listen')}
               aria-label={t(language, 'practiceMode')}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
                 practiceMode === 'wait'
-                  ? 'bg-[#faefdb] text-[#c0822a] border-[#c0822a]/50'
-                  : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-amber-500/20 text-amber-200 border-amber-400/55'
+                  : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/15'
               }`}
             >
               <Usb
-                className={`w-3 h-3 ${midiConnected ? 'text-[#2f9e6c]' : 'text-[#888d9c]'}`}
+                className={`w-3 h-3 ${midiConnected ? 'text-emerald-400' : 'text-slate-400'}`}
               />
               <span>
                 {practiceMode === 'wait' ? t(language, 'modeWait') : t(language, 'modeListen')}
               </span>
             </button>
 
-            {/* BPM Compact Stepper */}
-            <div className="flex items-center gap-0.5 bg-[#f8f6f1] border border-[#e7e3d9] rounded-full px-1.5 h-7 sm:h-8 shrink-0">
+            <div className="flex items-center gap-0.5 bg-white/8 border border-white/10 rounded-full px-1.5 h-8 shrink-0">
               <button
                 type="button"
                 onClick={() => onSpeedChange(Math.max(0.25, +(speedRatio - 0.1).toFixed(2)))}
                 aria-label={t(language, 'decreaseSpeed')}
-                className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
+                className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/15 text-slate-300"
               >
                 <Minus className="w-2.5 h-2.5" />
               </button>
@@ -451,7 +524,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onSpeedChange(speedRatio === 1 ? 0.7 : speedRatio === 0.7 ? 0.5 : 1)}
                 title={t(language, 'bpm')}
-                className="text-[11px] font-bold font-mono text-[#14151c] min-w-[30px] text-center tabular-nums"
+                className="text-[11px] font-bold font-mono text-white min-w-[30px] text-center tabular-nums"
               >
                 {effectiveBpm}
               </button>
@@ -459,138 +532,145 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onSpeedChange(Math.min(2.0, +(speedRatio + 0.1).toFixed(2)))}
                 aria-label={t(language, 'increaseSpeed')}
-                className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-[#edeae2] text-[#4a4f5e]"
+                className="w-5 h-5 flex items-center justify-center rounded-full hover:bg-white/15 text-slate-300"
               >
                 <Plus className="w-2.5 h-2.5" />
               </button>
             </div>
 
-            {/* Note Label Mode (C D E / Do Re / Off) */}
             <button
               type="button"
               onClick={onCycleNoteLabelMode}
               aria-label={t(language, 'noteLabels')}
-              className="px-2 h-7 sm:h-8 rounded-full bg-[#f8f6f1] hover:bg-[#edeae2] border border-[#e7e3d9] text-[11px] font-bold text-[#4f46e5] shrink-0"
+              className="px-2.5 h-8 rounded-full bg-white/8 hover:bg-white/15 border border-white/10 text-[11px] font-bold text-indigo-300 shrink-0"
             >
               {labelButtonText}
             </button>
           </div>
 
-          {/* Cluster C: Grouped Studio Popovers (Zero Overflow on Desktop!) */}
+          {/* Cluster C: Grouped Popovers */}
           <div className="flex items-center gap-1 shrink-0">
-            {/* Sound Preset Popover */}
             <button
               type="button"
               onClick={() => setOpenPopover(openPopover === 'sound' ? null : 'sound')}
               aria-label={t(language, 'soundPreset')}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
                 openPopover === 'sound'
-                  ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
-                  : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                  : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/15'
               }`}
             >
-              <Piano className="w-3 h-3 text-[#4f46e5]" />
+              <Piano className="w-3 h-3 text-indigo-300" />
               <span>{soundShortLabel}</span>
             </button>
 
-            {/* Mixer & Hands Popover */}
             <button
               type="button"
               onClick={() => setOpenPopover(openPopover === 'hands' ? null : 'hands')}
               aria-label={t(language, 'handsTitle')}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-bold shrink-0 border transition ${
                 openPopover === 'hands' || stringsPadEnabled || midiRemoteEnabled
-                  ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/40'
-                  : 'bg-[#f8f6f1] text-[#14151c] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                  : 'bg-white/8 text-slate-100 border-white/10 hover:bg-white/15'
               }`}
             >
-              <Sliders className="w-3 h-3 text-[#4f46e5]" />
+              <Sliders className="w-3 h-3 text-indigo-300" />
               <span>Mixer</span>
               <span className="inline-flex items-center gap-0.5">
                 <span
                   className="w-2 h-2 rounded-full"
-                  style={{ background: hands.left.visual ? leftHandColor : '#d0ccc2' }}
+                  style={{ background: hands.left.visual ? leftHandColor : '#475569' }}
                 />
                 <span
                   className="w-2 h-2 rounded-full"
-                  style={{ background: hands.right.visual ? rightHandColor : '#d0ccc2' }}
+                  style={{ background: hands.right.visual ? rightHandColor : '#475569' }}
                 />
               </span>
             </button>
 
-            {/* Practice Tools Popover (Path, Loop A-B, Tone, Metronome, Zoom 88, Theme, Settings) */}
             <button
               type="button"
               onClick={() => setOpenPopover(openPopover === 'tools' ? null : 'tools')}
               aria-label={isVi ? 'Công cụ luyện tập (Loop, Tone, Nhịp)' : 'Practice Tools'}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2.5 h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
                 openPopover === 'tools' || hasActiveTool
-                  ? 'bg-[#eceefe] text-[#4f46e5] border-[#4f46e5]/45'
-                  : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-indigo-500/25 text-indigo-200 border-indigo-400/50'
+                  : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/15'
               }`}
             >
               <Wrench className="w-3 h-3" />
               <span>{isVi ? 'Công cụ' : 'Tools'}</span>
               {loopEnabled && (
-                <span className="px-1 rounded bg-[#4f46e5] text-white text-[9px] font-mono">
+                <span className="px-1 rounded bg-indigo-500 text-white text-[9px] font-mono">
                   {loopStartMeasure}-{loopEndMeasure}
                 </span>
               )}
               {transpose !== 0 && (
-                <span className="px-1 rounded bg-amber-500 text-white text-[9px] font-mono">
+                <span className="px-1 rounded bg-amber-500 text-black text-[9px] font-mono font-bold">
                   {transpose > 0 ? `+${transpose}` : transpose}
                 </span>
               )}
-              {metronomeEnabled && <Bell className="w-2.5 h-2.5 text-[#4f46e5]" />}
             </button>
 
-            {/* Display & Colors Popover */}
             <button
               type="button"
               onClick={() => setOpenPopover(openPopover === 'display' ? null : 'display')}
               aria-label={isVi ? 'Màu sắc & Hiệu ứng' : 'Display & Colors'}
-              className={`flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
+              className={`flex items-center gap-1 px-2 h-8 rounded-full text-[11px] font-semibold shrink-0 border transition ${
                 openPopover === 'display' || noteColorMode === 'pitch'
-                  ? 'bg-[#4f46e5] text-white border-[#4f46e5]'
-                  : 'bg-[#f8f6f1] text-[#4a4f5e] border-[#e7e3d9] hover:bg-[#edeae2]'
+                  ? 'bg-indigo-500 text-white border-indigo-400'
+                  : 'bg-white/8 text-slate-200 border-white/10 hover:bg-white/15'
               }`}
             >
-              <Palette className="w-3 h-3" />
+              <Palette className="w-3.5 h-3.5" />
               <span className="hidden xl:inline">{isVi ? 'Hiển thị' : 'Display'}</span>
             </button>
 
-            {/* 1-Tap Zen Fullscreen */}
             {onToggleFocusMode && (
               <button
                 type="button"
                 onClick={onToggleFocusMode}
                 aria-label={isVi ? 'Chế độ Zen toàn màn hình' : 'Zen Focus Mode'}
                 title={isVi ? 'Chế độ Zen toàn màn hình (Esc thoát)' : 'Zen Focus Mode (Esc to exit)'}
-                className="flex items-center gap-1 px-2 h-7 sm:h-8 rounded-full bg-[#14151c] hover:bg-[#2a2d3d] text-white text-[11px] font-semibold shrink-0 transition"
+                className="flex items-center gap-1 px-2.5 h-8 rounded-full bg-white/14 hover:bg-white/22 border border-white/15 text-white text-[11px] font-semibold shrink-0 transition"
               >
                 <Maximize2 className="w-3 h-3" />
-                <span className="hidden sm:inline">Zen</span>
+                <span>Zen</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Right Scroll Chevron Cue (only appears when toolbar has hidden items on narrow viewports) */}
         {canScrollRight && (
           <button
             type="button"
             onClick={() => scrollToolbarBy(220)}
             aria-label={isVi ? 'Cuộn phải' : 'Scroll right'}
-            className="absolute right-0 top-1/2 -translate-y-1/2 z-20 w-7 h-7 rounded-full bg-white/95 border border-[#e7e3d9] shadow-md flex items-center justify-center text-[#14151c] hover:bg-[#eceefe] transition"
+            className="w-7 h-7 rounded-full bg-white/12 hover:bg-white/20 border border-white/15 flex items-center justify-center text-white shrink-0 transition"
           >
             <ChevronRight className="w-4 h-4" />
           </button>
         )}
       </div>
 
-      {/* Row 2: Slim Scrubber Progress Bar + Wait Mode indicator */}
-      <div className="flex items-center gap-1.5 lg:gap-2 text-[10px] lg:text-[11px] text-slate-400">
-        <span className="font-mono tabular-nums min-w-[66px] lg:min-w-[76px]">
+      {/* Row 2: Slim Scrubber Progress Bar (includes quick Play on mobile 2D!) */}
+      <div className="flex items-center gap-2 text-[10px] lg:text-[11px] text-slate-400">
+        {/* Compact Play/Pause inline on Mobile when in 2D mode (3D portrait has big Play deck below!) */}
+        {stageMode !== '3d' && (
+          <button
+            type="button"
+            onClick={onTogglePlay}
+            aria-label={isPlaying ? t(language, 'pause') : t(language, 'play')}
+            className="md:hidden w-6 h-6 rounded-full bg-amber-300/20 border border-amber-300/60 text-amber-200 flex items-center justify-center shrink-0"
+          >
+            {isPlaying ? (
+              <Pause className="w-3 h-3 fill-current" />
+            ) : (
+              <Play className="w-3 h-3 fill-current ml-0.5" />
+            )}
+          </button>
+        )}
+        <span className="font-mono tabular-nums min-w-[66px] lg:min-w-[74px] text-slate-300">
           {formatTime(currentTimeSec)} / {formatTime(song.durationSec)}
         </span>
         <input
@@ -601,7 +681,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           value={Math.max(0, currentTimeSec)}
           onChange={(e) => onSeek(Number(e.target.value))}
           aria-label={t(language, 'timelineScrubber')}
-          className="flex-1 h-1 lg:h-1.5 accent-violet-500 bg-[#2c2e3b] rounded-lg cursor-pointer"
+          className="flex-1 h-1 lg:h-1.5 accent-amber-400 bg-white/15 rounded-lg cursor-pointer"
         />
         {practiceMode === 'wait' && waitingMidis.length > 0 && (
           <span className="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 font-semibold text-[10px] shrink-0">
@@ -613,22 +693,477 @@ export const TopBar: React.FC<TopBarProps> = ({
               .join(' + ')}
           </span>
         )}
-        <span className="font-mono tabular-nums text-slate-400 min-w-[48px] text-right">
+        <span className="font-mono tabular-nums text-slate-400 min-w-[44px] text-right">
           {t(language, 'measureShort')} {currentMeasure}/{maxMeasure}
         </span>
       </div>
 
-      {/* Click-outside backdrop when any popover is open */}
+      {/* Click-outside backdrop */}
       {openPopover && (
         <div
-          className="fixed inset-0 z-30 bg-black/25 sm:bg-transparent"
+          className="fixed inset-0 z-30 bg-black/50 sm:bg-black/25 backdrop-blur-[1px]"
           onClick={() => setOpenPopover(null)}
         />
       )}
 
-      {/* Popover: Sound Presets */}
+      {/* NATIVE MOBILE STUDIO BOTTOM SHEET (< md): All controls thumb-friendly, zero horizontal clutter! */}
+      {openPopover === 'mobile-sheet' && (
+        <div className="fixed inset-x-2.5 bottom-2.5 z-40 max-h-[80dvh] flex flex-col rounded-2xl bg-[#161722] border border-white/15 shadow-2xl overflow-hidden text-xs text-slate-100">
+          <div className="flex items-center justify-between px-3.5 py-2.5 bg-[#10111a] border-b border-white/10">
+            <div className="flex items-center gap-1 bg-white/6 p-0.5 rounded-full">
+              {(
+                [
+                  ['practice', isVi ? 'Luyện tập' : 'Practice'],
+                  ['mixer', isVi ? 'Mixer & Tiếng' : 'Sound & Mixer'],
+                  ['display', isVi ? 'Hiển thị' : 'Display'],
+                ] as const
+              ).map(([tabId, label]) => (
+                <button
+                  key={tabId}
+                  type="button"
+                  onClick={() => setMobileSheetTab(tabId)}
+                  className={`px-3 py-1 rounded-full text-[11px] font-bold transition ${
+                    mobileSheetTab === tabId
+                      ? 'bg-indigo-600 text-white shadow'
+                      : 'text-slate-300'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setOpenPopover(null)}
+              aria-label={t(language, 'close')}
+              className="w-7 h-7 rounded-full bg-white/8 flex items-center justify-center text-slate-300"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-3.5 overflow-y-auto space-y-3">
+            {mobileSheetTab === 'practice' && (
+              <>
+                {/* Speed (BPM) & Transpose */}
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-xl bg-[#10111a] border border-white/10 p-2.5 space-y-1.5">
+                    <div className="text-[10px] text-slate-400 font-semibold">
+                      {isVi ? 'Tốc độ (BPM)' : 'Tempo (BPM)'}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSpeedChange(Math.max(0.25, +(speedRatio - 0.1).toFixed(2)))
+                        }
+                        className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-mono font-bold text-sm text-amber-200 tabular-nums">
+                        {effectiveBpm}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onSpeedChange(Math.min(2.0, +(speedRatio + 0.1).toFixed(2)))
+                        }
+                        className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-[#10111a] border border-white/10 p-2.5 space-y-1.5">
+                    <div className="text-[10px] text-slate-400 font-semibold">
+                      {isVi ? 'Dịch tông (Tone)' : 'Transpose'}
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <button
+                        type="button"
+                        onClick={() => onTransposeChange(transpose - 1)}
+                        className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <span className="font-mono font-bold text-sm text-indigo-300 tabular-nums">
+                        {transpose > 0 ? `+${transpose}` : transpose}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => onTransposeChange(transpose + 1)}
+                        className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Quick Practice Action Grid */}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onPracticeModeChange(practiceMode === 'listen' ? 'wait' : 'listen')
+                    }
+                    className={`py-2.5 px-3 rounded-xl font-bold border inline-flex items-center justify-center gap-1.5 ${
+                      practiceMode === 'wait'
+                        ? 'bg-amber-500/20 border-amber-400/60 text-amber-200'
+                        : 'bg-[#10111a] border-white/10 text-slate-200'
+                    }`}
+                  >
+                    <Usb className="w-3.5 h-3.5" />
+                    <span>
+                      {practiceMode === 'wait'
+                        ? t(language, 'modeWait')
+                        : t(language, 'modeListen')}
+                    </span>
+                  </button>
+
+                  {onToggleMetronome && (
+                    <button
+                      type="button"
+                      onClick={onToggleMetronome}
+                      className={`py-2.5 px-3 rounded-xl font-bold border inline-flex items-center justify-center gap-1.5 ${
+                        metronomeEnabled
+                          ? 'bg-indigo-600 border-indigo-400 text-white'
+                          : 'bg-[#10111a] border-white/10 text-slate-200'
+                      }`}
+                    >
+                      <Bell className="w-3.5 h-3.5" />
+                      <span>{isVi ? 'Đếm nhịp' : 'Metronome'}</span>
+                    </button>
+                  )}
+
+                  {onOpenPracticePath && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenPopover(null);
+                        onOpenPracticePath();
+                      }}
+                      className="py-2.5 px-3 rounded-xl font-bold text-white inline-flex items-center justify-center gap-1.5"
+                      style={{ background: 'linear-gradient(135deg, #0f766e 0%, #4338ca 100%)' }}
+                    >
+                      <Compass className="w-3.5 h-3.5" />
+                      <span>{isVi ? 'Lộ trình 4 ô' : '4-Bar Path'}</span>
+                    </button>
+                  )}
+
+                  {onOpenVideoExport && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpenPopover(null);
+                        onOpenVideoExport();
+                      }}
+                      className="py-2.5 px-3 rounded-xl font-bold bg-rose-600 text-white inline-flex items-center justify-center gap-1.5"
+                    >
+                      <Video className="w-3.5 h-3.5" />
+                      <span>{isVi ? 'Xuất Video' : 'Export Video'}</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Loop A-B */}
+                <div className="rounded-xl bg-[#10111a] border border-white/10 p-2.5 space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-slate-200 inline-flex items-center gap-1.5">
+                      <Repeat className="w-3.5 h-3.5 text-violet-400" />
+                      {t(language, 'loopSectionTitle')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onLoopChange(!loopEnabled, loopStartMeasure, loopEndMeasure)
+                      }
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
+                        loopEnabled ? 'bg-violet-600 text-white' : 'bg-white/10 text-slate-300'
+                      }`}
+                    >
+                      {loopEnabled ? t(language, 'loopOn') : t(language, 'loopOff')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="number"
+                      min={1}
+                      max={maxMeasure}
+                      value={loopStartMeasure}
+                      onChange={(e) => {
+                        const val = Math.max(1, Math.min(maxMeasure, Number(e.target.value) || 1));
+                        onLoopChange(true, val, Math.max(val, loopEndMeasure));
+                      }}
+                      className="bg-[#181924] border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                    />
+                    <input
+                      type="number"
+                      min={loopStartMeasure}
+                      max={maxMeasure}
+                      value={loopEndMeasure}
+                      onChange={(e) => {
+                        const val = Math.max(
+                          loopStartMeasure,
+                          Math.min(maxMeasure, Number(e.target.value) || loopStartMeasure),
+                        );
+                        onLoopChange(true, loopStartMeasure, val);
+                      }}
+                      className="bg-[#181924] border border-white/10 rounded-lg px-2.5 py-1.5 text-slate-100 font-mono"
+                    />
+                  </div>
+                </div>
+              </>
+            )}
+
+            {mobileSheetTab === 'mixer' && (
+              <>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      ['grand', 'Steinway Grand'],
+                      ['studio', 'Yamaha C5'],
+                      ['bright', 'Felt Piano'],
+                      ['electric', 'Rhodes Mk1'],
+                    ] as const
+                  ).map(([id, label]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => onSoundPresetChange(id)}
+                      className={`py-2 px-2.5 rounded-xl font-semibold border transition ${
+                        soundPreset === id
+                          ? 'bg-violet-600 text-white border-violet-400'
+                          : 'bg-[#10111a] text-slate-300 border-white/10'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onHandsChange({
+                        left: { audio: true, visual: true },
+                        right: { audio: true, visual: true },
+                      })
+                    }
+                    className="py-2 rounded-xl bg-white/10 font-semibold"
+                  >
+                    {t(language, 'bothHands')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onHandsChange({
+                        left: { audio: false, visual: false },
+                        right: { audio: true, visual: true },
+                      })
+                    }
+                    className="py-2 rounded-xl bg-cyan-950/70 text-cyan-300 font-semibold"
+                  >
+                    {t(language, 'rightOnly')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onHandsChange({
+                        left: { audio: true, visual: true },
+                        right: { audio: false, visual: false },
+                      })
+                    }
+                    className="py-2 rounded-xl bg-emerald-950/70 text-emerald-300 font-semibold"
+                  >
+                    {t(language, 'leftOnly')}
+                  </button>
+                </div>
+
+                <div className="rounded-xl bg-[#10111a] border border-white/10 p-3 space-y-2.5">
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span>{isVi ? 'Âm lượng Tay phải' : 'Right Hand Volume'}</span>
+                      <span className="font-mono text-cyan-300">
+                        {Math.round(rightHandVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.2}
+                      step={0.05}
+                      value={rightHandVolume}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ rightHandVolume: Number(e.target.value) })
+                      }
+                      className="w-full h-1.5 accent-cyan-400"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span>{isVi ? 'Âm lượng Tay trái' : 'Left Hand Volume'}</span>
+                      <span className="font-mono text-emerald-300">
+                        {Math.round(leftHandVolume * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1.2}
+                      step={0.05}
+                      value={leftHandVolume}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ leftHandVolume: Number(e.target.value) })
+                      }
+                      className="w-full h-1.5 accent-emerald-400"
+                    />
+                  </label>
+                  <label className="block space-y-1">
+                    <div className="flex justify-between text-[11px]">
+                      <span>Reverb</span>
+                      <span className="font-mono text-violet-300">
+                        {Math.round(reverbMix * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={1}
+                      step={0.05}
+                      value={reverbMix}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ reverbMix: Number(e.target.value) })
+                      }
+                      className="w-full h-1.5 accent-violet-400"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between pt-1">
+                    <span>{isVi ? 'Âm búa cơ & Cộng hưởng dây' : 'Acoustic Realism'}</span>
+                    <input
+                      type="checkbox"
+                      checked={acousticRealism}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ acousticRealism: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-amber-400"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>{isVi ? 'Đếm nhịp vào bài (1-2-3-4)' : 'Count-In (1-2-3-4)'}</span>
+                    <input
+                      type="checkbox"
+                      checked={countInEnabled}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ countInEnabled: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-indigo-500"
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+
+            {mobileSheetTab === 'display' && (
+              <>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={onCycleNoteLabelMode}
+                    className="py-2.5 px-3 rounded-xl bg-[#10111a] border border-white/10 font-bold text-indigo-300"
+                  >
+                    {isVi ? `Tên nốt: ${labelButtonText}` : `Labels: ${labelButtonText}`}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onToggleFullKeyboard}
+                    className="py-2.5 px-3 rounded-xl bg-[#10111a] border border-white/10 font-bold text-cyan-300"
+                  >
+                    {fullKeyboard ? '88 Phím' : 'Zoom Auto'}
+                  </button>
+                </div>
+
+                <div className="rounded-xl bg-[#10111a] border border-white/10 p-3 space-y-2.5">
+                  <label className="flex items-center justify-between">
+                    <span>{isVi ? 'Số ngón tay 1–5 tự động' : 'Auto 1–5 Fingerings'}</span>
+                    <input
+                      type="checkbox"
+                      checked={showFingerings}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ showFingerings: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-amber-400"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>{isVi ? 'Tên nốt trên thanh rơi' : 'Falling Note Labels'}</span>
+                    <input
+                      type="checkbox"
+                      checked={showFallingNoteLabels}
+                      onChange={(e) =>
+                        onUpdateDisplaySettings?.({ showFallingNoteLabels: e.target.checked })
+                      }
+                      className="w-4 h-4 accent-indigo-500"
+                    />
+                  </label>
+                  <label className="flex items-center justify-between">
+                    <span>{isVi ? 'Hiệu ứng ánh sáng & hạt' : 'Glow & Spark Effects'}</span>
+                    <input
+                      type="checkbox"
+                      checked={effectsEnabled}
+                      onChange={onToggleEffects}
+                      className="w-4 h-4 accent-indigo-500"
+                    />
+                  </label>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {onToggleTheme && (
+                    <button
+                      type="button"
+                      onClick={onToggleTheme}
+                      className="py-2.5 px-3 rounded-xl bg-[#10111a] border border-white/10 font-semibold inline-flex items-center justify-center gap-1.5"
+                    >
+                      {darkTheme ? (
+                        <Sun className="w-3.5 h-3.5 text-amber-400" />
+                      ) : (
+                        <Moon className="w-3.5 h-3.5 text-indigo-300" />
+                      )}
+                      <span>
+                        {darkTheme
+                          ? isVi
+                            ? 'Nền giấy'
+                            : 'Paper'
+                          : isVi
+                            ? 'Nền tối'
+                            : 'Dark'}
+                      </span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpenPopover(null);
+                      onOpenSettings();
+                    }}
+                    className="py-2.5 px-3 rounded-xl bg-[#10111a] border border-white/10 font-semibold inline-flex items-center justify-center gap-1.5"
+                  >
+                    <Settings className="w-3.5 h-3.5" />
+                    <span>{t(language, 'settingsTitle')}</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Desktop Popover: Sound Presets */}
       {openPopover === 'sound' && (
-        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto sm:absolute sm:right-24 sm:top-[48px] z-40 w-60 rounded-2xl bg-[#1e202b] border border-[#323548] shadow-2xl p-3 space-y-1.5">
+        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto sm:absolute sm:right-24 sm:top-[50px] z-40 w-60 rounded-2xl bg-[#1a1c28] border border-white/15 shadow-2xl p-3 space-y-1.5">
           <div className="flex items-center justify-between px-1 pb-1">
             <span className="text-xs font-bold text-slate-200">{t(language, 'soundPreset')}</span>
             <button
@@ -657,7 +1192,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               className={`w-full text-left px-3 py-2 rounded-xl text-xs font-semibold transition ${
                 soundPreset === id
                   ? 'bg-violet-600 text-white'
-                  : 'bg-[#15161f] text-slate-200 hover:bg-[#2a2d3d]'
+                  : 'bg-[#12131c] text-slate-200 hover:bg-white/10'
               }`}
             >
               {name}
@@ -666,9 +1201,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       )}
 
-      {/* Popover: Hands Independent Controls + Studio Mixer */}
+      {/* Desktop Popover: Hands & Mixer */}
       {openPopover === 'hands' && (
-        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[75dvh] max-sm:overflow-y-auto sm:absolute sm:right-14 sm:top-[48px] z-40 w-72 rounded-2xl bg-[#1e202b] border border-[#323548] shadow-2xl p-3 space-y-2.5">
+        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[75dvh] max-sm:overflow-y-auto sm:absolute sm:right-14 sm:top-[50px] z-40 w-72 rounded-2xl bg-[#1a1c28] border border-white/15 shadow-2xl p-3 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-200">{t(language, 'handsTitle')}</span>
             <button
@@ -689,7 +1224,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   right: { audio: true, visual: true },
                 })
               }
-              className="py-1.5 rounded-lg bg-[#2a2d3d] hover:bg-[#35394d] text-[11px] font-semibold text-slate-100"
+              className="py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-slate-100"
             >
               {t(language, 'bothHands')}
             </button>
@@ -701,7 +1236,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   right: { audio: true, visual: true },
                 })
               }
-              className="py-1.5 rounded-lg bg-cyan-950/60 hover:bg-cyan-900/60 text-[11px] font-semibold text-cyan-300"
+              className="py-1.5 rounded-lg bg-cyan-950/70 hover:bg-cyan-900/70 text-[11px] font-semibold text-cyan-300"
             >
               {t(language, 'rightOnly')}
             </button>
@@ -713,13 +1248,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                   right: { audio: false, visual: false },
                 })
               }
-              className="py-1.5 rounded-lg bg-emerald-950/60 hover:bg-emerald-900/60 text-[11px] font-semibold text-emerald-300"
+              className="py-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 text-[11px] font-semibold text-emerald-300"
             >
               {t(language, 'leftOnly')}
             </button>
           </div>
 
-          <div className="flex items-center justify-between bg-[#15161f] rounded-lg px-2.5 py-2">
+          <div className="flex items-center justify-between bg-[#12131c] rounded-lg px-2.5 py-2">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-400" />
               <span className="text-xs font-semibold text-slate-200">
@@ -740,7 +1275,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`px-2 py-1 rounded text-xs flex items-center gap-1 ${
                   hands.right.audio
                     ? 'bg-cyan-600/30 text-cyan-300'
-                    : 'bg-[#242632] text-slate-500'
+                    : 'bg-white/6 text-slate-500'
                 }`}
               >
                 {hands.right.audio ? (
@@ -763,7 +1298,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`px-2 py-1 rounded text-xs flex items-center gap-1 ${
                   hands.right.visual
                     ? 'bg-cyan-600/30 text-cyan-300'
-                    : 'bg-[#242632] text-slate-500'
+                    : 'bg-white/6 text-slate-500'
                 }`}
               >
                 {hands.right.visual ? (
@@ -776,7 +1311,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          <div className="flex items-center justify-between bg-[#15161f] rounded-lg px-2.5 py-2">
+          <div className="flex items-center justify-between bg-[#12131c] rounded-lg px-2.5 py-2">
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-green-400" />
               <span className="text-xs font-semibold text-slate-200">
@@ -797,7 +1332,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`px-2 py-1 rounded text-xs flex items-center gap-1 ${
                   hands.left.audio
                     ? 'bg-emerald-600/30 text-emerald-300'
-                    : 'bg-[#242632] text-slate-500'
+                    : 'bg-white/6 text-slate-500'
                 }`}
               >
                 {hands.left.audio ? (
@@ -820,7 +1355,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`px-2 py-1 rounded text-xs flex items-center gap-1 ${
                   hands.left.visual
                     ? 'bg-emerald-600/30 text-emerald-300'
-                    : 'bg-[#242632] text-slate-500'
+                    : 'bg-white/6 text-slate-500'
                 }`}
               >
                 {hands.left.visual ? (
@@ -833,7 +1368,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          <div className="pt-2 border-t border-[#323548] space-y-2 text-[11px]">
+          <div className="pt-2 border-t border-white/10 space-y-2 text-[11px]">
             <div className="font-bold text-slate-300">
               {isVi ? 'Bàn trộn Mixer & Đếm nhịp' : 'Studio Mixer & Count-In'}
             </div>
@@ -892,7 +1427,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               />
             </label>
 
-            <div className="pt-1 border-t border-[#323548]/70 space-y-1.5">
+            <div className="pt-1 border-t border-white/10 space-y-1.5">
               <label className="flex items-center justify-between cursor-pointer text-slate-200">
                 <span>{isVi ? 'Lớp đệm dàn dây (Warm Strings)' : 'Warm Strings Pad Layer'}</span>
                 <input
@@ -969,9 +1504,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       )}
 
-      {/* Popover: Consolidated Practice Tools (Path, Loop A-B, Tone, Metronome, 88-Key Zoom, Theme, Settings) */}
+      {/* Desktop Popover: Practice Tools */}
       {openPopover === 'tools' && (
-        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[78dvh] max-sm:overflow-y-auto sm:absolute sm:right-6 sm:top-[48px] z-40 w-72 rounded-2xl bg-[#1e202b] border border-[#323548] shadow-2xl p-3.5 space-y-3 text-xs text-slate-100">
+        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[78dvh] max-sm:overflow-y-auto sm:absolute sm:right-6 sm:top-[50px] z-40 w-72 rounded-2xl bg-[#1a1c28] border border-white/15 shadow-2xl p-3.5 space-y-3 text-xs text-slate-100">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-100 flex items-center gap-1.5">
               <Wrench className="w-3.5 h-3.5 text-indigo-400" />
@@ -986,7 +1521,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </div>
 
-          {/* 4-Bar Practice Path & Export Video CTAs */}
           <div className="grid grid-cols-1 gap-1.5">
             {onOpenPracticePath && (
               <button
@@ -1026,8 +1560,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             )}
           </div>
 
-          {/* A-B Loop Section */}
-          <div className="rounded-xl bg-[#15161f] border border-[#2c2e3b] p-2.5 space-y-2">
+          <div className="rounded-xl bg-[#12131c] border border-white/10 p-2.5 space-y-2">
             <div className="flex items-center justify-between">
               <span className="font-semibold text-slate-200 inline-flex items-center gap-1.5">
                 <Repeat className="w-3.5 h-3.5 text-violet-400" />
@@ -1037,7 +1570,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onLoopChange(!loopEnabled, loopStartMeasure, loopEndMeasure)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold ${
-                  loopEnabled ? 'bg-violet-600 text-white' : 'bg-[#2a2d3d] text-slate-300'
+                  loopEnabled ? 'bg-violet-600 text-white' : 'bg-white/10 text-slate-300'
                 }`}
               >
                 {loopEnabled ? t(language, 'loopOn') : t(language, 'loopOff')}
@@ -1055,7 +1588,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     const val = Math.max(1, Math.min(maxMeasure, Number(e.target.value) || 1));
                     onLoopChange(true, val, Math.max(val, loopEndMeasure));
                   }}
-                  className="bg-[#121216] border border-[#2c2e3b] rounded-lg px-2 py-1 text-slate-100 font-mono"
+                  className="bg-[#181924] border border-white/10 rounded-lg px-2 py-1 text-slate-100 font-mono"
                 />
               </label>
               <label className="flex flex-col gap-1 text-[11px] text-slate-300">
@@ -1072,14 +1605,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                     );
                     onLoopChange(true, loopStartMeasure, val);
                   }}
-                  className="bg-[#121216] border border-[#2c2e3b] rounded-lg px-2 py-1 text-slate-100 font-mono"
+                  className="bg-[#181924] border border-white/10 rounded-lg px-2 py-1 text-slate-100 font-mono"
                 />
               </label>
             </div>
           </div>
 
-          {/* Transpose (Tone) */}
-          <div className="flex items-center justify-between rounded-xl bg-[#15161f] border border-[#2c2e3b] px-3 py-2">
+          <div className="flex items-center justify-between rounded-xl bg-[#12131c] border border-white/10 px-3 py-2">
             <span className="font-semibold text-slate-200">
               {isVi ? 'Dịch tông (Transpose)' : 'Transpose (Tone)'}
             </span>
@@ -1088,7 +1620,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onTransposeChange(transpose - 1)}
                 aria-label={t(language, 'decreaseTone')}
-                className="w-7 h-7 rounded-lg bg-[#242632] hover:bg-[#323548] flex items-center justify-center"
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 flex items-center justify-center"
               >
                 <Minus className="w-3.5 h-3.5" />
               </button>
@@ -1096,7 +1628,6 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onTransposeChange(0)}
                 className="font-mono font-bold text-amber-300 min-w-[28px] text-center"
-                title={isVi ? 'Nhấn để đặt lại 0' : 'Click to reset to 0'}
               >
                 {transpose > 0 ? `+${transpose}` : transpose}
               </button>
@@ -1104,14 +1635,13 @@ export const TopBar: React.FC<TopBarProps> = ({
                 type="button"
                 onClick={() => onTransposeChange(transpose + 1)}
                 aria-label={t(language, 'increaseTone')}
-                className="w-7 h-7 rounded-lg bg-[#242632] hover:bg-[#323548] flex items-center justify-center"
+                className="w-7 h-7 rounded-lg bg-white/10 hover:bg-white/15 flex items-center justify-center"
               >
                 <Plus className="w-3.5 h-3.5" />
               </button>
             </div>
           </div>
 
-          {/* Quick Toggles Grid: Metronome, Keyboard Zoom 88/Auto, Theme, Settings */}
           <div className="grid grid-cols-2 gap-1.5">
             {onToggleMetronome && (
               <button
@@ -1121,7 +1651,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`py-2 px-2.5 rounded-xl font-semibold border inline-flex items-center justify-center gap-1.5 transition ${
                   metronomeEnabled
                     ? 'bg-indigo-600 text-white border-indigo-500'
-                    : 'bg-[#15161f] text-slate-300 border-[#2c2e3b] hover:bg-[#242632]'
+                    : 'bg-[#12131c] text-slate-300 border-white/10 hover:bg-white/10'
                 }`}
               >
                 <Bell className="w-3.5 h-3.5" />
@@ -1133,7 +1663,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={onToggleFullKeyboard}
               aria-label={t(language, 'keyboardZoom')}
-              className="py-2 px-2.5 rounded-xl font-semibold border bg-[#15161f] text-slate-200 border-[#2c2e3b] hover:bg-[#242632] inline-flex items-center justify-center gap-1.5 transition"
+              className="py-2 px-2.5 rounded-xl font-semibold border bg-[#12131c] text-slate-200 border-white/10 hover:bg-white/10 inline-flex items-center justify-center gap-1.5 transition"
             >
               {fullKeyboard ? (
                 <Minimize2 className="w-3.5 h-3.5 text-cyan-400" />
@@ -1147,7 +1677,7 @@ export const TopBar: React.FC<TopBarProps> = ({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="py-2 px-2.5 rounded-xl font-semibold border bg-[#15161f] text-slate-200 border-[#2c2e3b] hover:bg-[#242632] inline-flex items-center justify-center gap-1.5 transition"
+                className="py-2 px-2.5 rounded-xl font-semibold border bg-[#12131c] text-slate-200 border-white/10 hover:bg-white/10 inline-flex items-center justify-center gap-1.5 transition"
               >
                 {darkTheme ? (
                   <Sun className="w-3.5 h-3.5 text-amber-400" />
@@ -1173,7 +1703,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 onOpenSettings();
               }}
               aria-label={t(language, 'settingsTitle')}
-              className="py-2 px-2.5 rounded-xl font-semibold border bg-[#15161f] text-slate-200 border-[#2c2e3b] hover:bg-[#242632] inline-flex items-center justify-center gap-1.5 transition"
+              className="py-2 px-2.5 rounded-xl font-semibold border bg-[#12131c] text-slate-200 border-white/10 hover:bg-white/10 inline-flex items-center justify-center gap-1.5 transition"
             >
               <Settings className="w-3.5 h-3.5 text-slate-300" />
               <span>{t(language, 'settingsTitle')}</span>
@@ -1182,9 +1712,9 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       )}
 
-      {/* Popover: Live Display, Colors, Effects & Note Labels */}
+      {/* Desktop Popover: Display & Colors */}
       {openPopover === 'display' && (
-        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[78dvh] max-sm:overflow-y-auto sm:absolute sm:right-3 sm:top-[48px] z-40 w-80 max-w-[94vw] rounded-2xl bg-[#181922] border border-[#2c2e3b] shadow-2xl p-3.5 space-y-3 text-xs text-slate-100">
+        <div className="max-sm:fixed max-sm:inset-x-3 max-sm:bottom-3 max-sm:top-auto max-sm:w-auto max-sm:max-h-[78dvh] max-sm:overflow-y-auto sm:absolute sm:right-3 sm:top-[50px] z-40 w-80 max-w-[94vw] rounded-2xl bg-[#181924] border border-white/15 shadow-2xl p-3.5 space-y-3 text-xs text-slate-100">
           <div className="flex items-center justify-between">
             <span className="font-bold text-slate-100 flex items-center gap-1.5">
               <Palette className="w-4 h-4 text-cyan-400" />
@@ -1199,7 +1729,6 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </div>
 
-          {/* Color Mode: Hands vs 12-Pitch ColorNotes */}
           <div className="space-y-1.5">
             <div className="text-[11px] text-slate-400 font-semibold">
               {isVi ? 'Chế độ màu thanh nhạc rơi' : 'Note Color Mode'}
@@ -1211,7 +1740,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`py-1.5 px-2 rounded-lg font-semibold border transition ${
                   noteColorMode === 'hands'
                     ? 'bg-indigo-600 text-white border-indigo-500'
-                    : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                    : 'bg-[#12131c] text-slate-300 border-white/10'
                 }`}
               >
                 {isVi ? 'Theo Tay Trái / Phải' : 'By Left / Right Hand'}
@@ -1222,7 +1751,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className={`py-1.5 px-2 rounded-lg font-semibold border transition ${
                   noteColorMode === 'pitch'
                     ? 'bg-indigo-600 text-white border-indigo-500'
-                    : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                    : 'bg-[#12131c] text-slate-300 border-white/10'
                 }`}
               >
                 {isVi ? '12 Màu Nốt (ColorNotes)' : '12-Pitch Chroma'}
@@ -1230,12 +1759,9 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          {/* Preset Palettes */}
           <div className="space-y-1.5">
             <div className="text-[11px] text-slate-400 font-semibold">
-              {isVi
-                ? 'Màu phím nhạc rơi (Tay trái / Tay phải)'
-                : 'Falling Note Colors (LH / RH)'}
+              {isVi ? 'Màu phím nhạc rơi (Tay trái / Tay phải)' : 'Falling Note Colors (LH / RH)'}
             </div>
             <div className="grid grid-cols-4 gap-1.5">
               {COLOR_PRESETS.map((p) => {
@@ -1250,7 +1776,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                     className={`py-1.5 px-1 rounded-lg border text-[10px] font-semibold flex flex-col items-center gap-1 transition ${
                       active
                         ? 'border-cyan-400 bg-cyan-500/15 text-white'
-                        : 'border-[#2c2e3b] bg-[#121216] text-slate-300 hover:border-slate-500'
+                        : 'border-white/10 bg-[#12131c] text-slate-300 hover:border-slate-500'
                     }`}
                   >
                     <span className="flex items-center gap-1">
@@ -1264,7 +1790,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2 pt-1">
-              <label className="flex items-center justify-between bg-[#121216] border border-[#2c2e3b] rounded-lg px-2.5 py-1.5 cursor-pointer">
+              <label className="flex items-center justify-between bg-[#12131c] border border-white/10 rounded-lg px-2.5 py-1.5 cursor-pointer">
                 <span className="text-slate-200">{isVi ? 'Tay trái' : 'Left Hand'}</span>
                 <input
                   type="color"
@@ -1273,7 +1799,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   className="w-6 h-5 bg-transparent border-0 cursor-pointer"
                 />
               </label>
-              <label className="flex items-center justify-between bg-[#121216] border border-[#2c2e3b] rounded-lg px-2.5 py-1.5 cursor-pointer">
+              <label className="flex items-center justify-between bg-[#12131c] border border-white/10 rounded-lg px-2.5 py-1.5 cursor-pointer">
                 <span className="text-slate-200">{isVi ? 'Tay phải' : 'Right Hand'}</span>
                 <input
                   type="color"
@@ -1285,8 +1811,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          {/* Piano Keyboard Labels */}
-          <div className="space-y-1.5 pt-2 border-t border-[#2c2e3b]">
+          <div className="space-y-1.5 pt-2 border-t border-white/10">
             <div className="text-[11px] text-slate-400 font-semibold">
               {isVi ? 'Tên nốt trên phím đàn' : 'Keyboard Labels'}
             </div>
@@ -1310,7 +1835,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   className={`py-1.5 rounded-lg font-semibold border transition ${
                     keyboardLabelMode === mode
                       ? 'bg-indigo-600 text-white border-indigo-500'
-                      : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                      : 'bg-[#12131c] text-slate-300 border-white/10'
                   }`}
                 >
                   {label}
@@ -1319,8 +1844,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          {/* Hand Split Override */}
-          <div className="space-y-1.5 pt-2 border-t border-[#2c2e3b]">
+          <div className="space-y-1.5 pt-2 border-t border-white/10">
             <div className="text-[11px] text-slate-400 font-semibold">
               {isVi ? 'Chia tay trái / phải' : 'Hand Separation'}
             </div>
@@ -1339,7 +1863,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                   className={`py-1.5 rounded-lg font-semibold border transition ${
                     handSplitMode === mode
                       ? 'bg-indigo-600 text-white border-indigo-500'
-                      : 'bg-[#121216] text-slate-300 border-[#2c2e3b]'
+                      : 'bg-[#12131c] text-slate-300 border-white/10'
                   }`}
                 >
                   {label}
@@ -1348,8 +1872,7 @@ export const TopBar: React.FC<TopBarProps> = ({
             </div>
           </div>
 
-          {/* Toggles: Fingerings, Falling Note Labels, Effects & QWERTY */}
-          <div className="space-y-2 pt-2 border-t border-[#2c2e3b]">
+          <div className="space-y-2 pt-2 border-t border-white/10">
             <label className="flex items-center justify-between cursor-pointer">
               <span className="text-slate-200 font-medium">
                 {isVi
@@ -1390,7 +1913,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 className="w-4 h-4 accent-indigo-500"
               />
             </label>
-            <div className="pt-1.5 border-t border-[#2c2e3b] space-y-1">
+            <div className="pt-1.5 border-t border-white/10 space-y-1">
               <label className="flex items-center justify-between cursor-pointer">
                 <span className="text-slate-200 font-medium">
                   {isVi
