@@ -24,7 +24,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   stageMode: '2d',
   show3dHands: true,
   show3dWaterfall: true,
-  camera3dPreset: 'angle',
+  camera3dPreset: 'auto',
   cinematic3d: false,
   leftHandVolume: 1.0,
   rightHandVolume: 1.0,

@@ -989,7 +989,7 @@ export default function App() {
                 handSplitMode={settings.handSplitMode ?? 'auto'}
                 show3dHands={settings.show3dHands ?? true}
                 show3dWaterfall={settings.show3dWaterfall ?? true}
-                cameraPreset={settings.camera3dPreset ?? 'angle'}
+                cameraPreset={settings.camera3dPreset ?? 'auto'}
                 cinematic={settings.cinematic3d ?? false}
                 externalPressedMidis={externalPressedRef.current}
                 score={snapshot.score}
@@ -1013,6 +1013,7 @@ export default function App() {
                   setShowVideoExport(true);
                 }}
                 onSwitchTo2D={() => handleUpdateSettings({ stageMode: '2d' })}
+                onTogglePlay={handleTogglePlay}
                 onRestart={handleRestart}
                 onUserNotePlayed={handleUserNoteRecorded}
                 onSnapshotTick={setSnapshot}

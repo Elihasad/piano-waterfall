@@ -10,7 +10,14 @@ export type NoteColorMode = 'hands' | 'pitch';
 
 export type StageMode = '2d' | '3d';
 
-export type Camera3DPreset = 'auto' | 'angle' | 'overhead' | 'keylevel' | 'firstperson';
+export type Camera3DPreset =
+  | 'auto'
+  | 'treble'
+  | 'bass'
+  | 'touch'
+  | 'level'
+  | 'intimate'
+  | 'pov';
 
 export type SourceFormat = 'musicxml' | 'mscz' | 'midi' | 'pdf' | 'abc';
 

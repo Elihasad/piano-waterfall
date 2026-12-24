@@ -98,7 +98,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="flex items-center justify-between px-4 py-3 bg-white border-b border-[#e7e3d9]">
           <h2 className="display-serif text-base font-bold text-[#14151c]">
             {t(language, 'settingsTitle')}{' '}
-            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.43</span>
+            <span className="font-sans text-[11px] font-normal text-[#888d9c]">v1.3.44</span>
           </h2>
           <button
             type="button"
@@ -471,6 +471,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 {midiSupported ? t(language, 'midiConnectHint') : 'Web MIDI not supported on this browser.'}
               </div>
             )}
+          </div>
+
+          {/* Open-Source 3D Stage & Asset Attribution */}
+          <div className="rounded-xl bg-white border border-[#e7e3d9] p-3 text-[10px] text-[#64697a] leading-relaxed">
+            <div className="font-semibold text-[#14151c] mb-0.5">
+              {isVi ? 'Ghi nguồn mã nguồn mở (3D Stage)' : 'Open-Source 3D Stage Credits'}
+            </div>
+            <div>
+              3D WebGL2 Concert Stage, Motion &amp; Fingering engine adapted from{' '}
+              <span className="font-semibold text-[#14151c]">OpenPiano</span> (MIT License).
+              Realistic Hand base mesh by Dan Ulrich, Blender Studio Human Base Meshes v1.4.1 (CC0).
+            </div>
           </div>
         </div>
 

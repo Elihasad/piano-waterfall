@@ -1,11 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Clapperboard,
   Hand,
   Layers,
+  Loader2,
   RotateCcw,
-  Sparkles,
   Star,
   Trophy,
   Video,
@@ -20,7 +20,12 @@ import type {
   NoteColorMode,
   Song,
 } from '../core/types';
-import { PianoStage3DEngine } from '../renderer/pianoStage3dEngine';
+import {
+  buildOpenPianoPerformance,
+  normalizeOpenPianoView,
+  OPENPIANO_CAMERA_OPTIONS,
+} from '../openpiano/bridge';
+import { createStage, type Stage } from '../openpiano/stage';
 
 export interface PianoStage3DProps {
   language?: Language;
@@ -44,88 +49,65 @@ export interface PianoStage3DProps {
   onToggleCinematic?: () => void;
   onOpenVideoExport?: () => void;
   onSwitchTo2D?: () => void;
+  onTogglePlay?: () => void;
   onRestart?: () => void;
   onUserNotePlayed?: () => void;
   onSnapshotTick: (snapshot: PlaybackSnapshot) => void;
 }
 
-const CAMERA_PRESETS: ReadonlyArray<{
-  id: Camera3DPreset;
-  labelEn: string;
-  labelVi: string;
-}> = [
-  { id: 'angle', labelEn: '3/4 Stage', labelVi: 'Góc 3/4' },
-  { id: 'auto', labelEn: 'Auto Director', labelVi: 'Auto Đạo diễn' },
-  { id: 'overhead', labelEn: 'Overhead', labelVi: 'Từ trên xuống' },
-  { id: 'keylevel', labelEn: 'Key Level', labelVi: 'Ngang phím' },
-  { id: 'firstperson', labelEn: 'First Person', labelVi: 'Góc người chơi' },
-];
-
+/**
+ * Photorealistic 3D Open-Front Concert Upright Piano Stage powered by
+ * OpenPiano's MIT WebGL2 engine (`@openpiano/stage`, `@openpiano/motion`, `@openpiano/fingering`)
+ * and Blender Studio CC0 realistic human hand rig, synced 60fps to Piano Waterfall's clock.
+ */
 export const PianoStage3D: React.FC<PianoStage3DProps> = ({
   language = 'en',
   song,
   clock,
-  player,
-  leftHandColor = '#4ade80',
-  rightHandColor = '#22d3ee',
-  noteColorMode = 'hands',
   handSplitMode = 'auto',
   show3dHands = true,
-  show3dWaterfall = true,
-  cameraPreset = 'angle',
+  cameraPreset = 'auto',
   cinematic = false,
-  externalPressedMidis,
   score,
   isSongFinished = false,
   onChangeCameraPreset,
   onToggle3dHands,
-  onToggle3dWaterfall,
   onToggleCinematic,
   onOpenVideoExport,
   onSwitchTo2D,
+  onTogglePlay,
   onRestart,
-  onUserNotePlayed,
   onSnapshotTick,
 }) => {
-  const mountRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<PianoStage3DEngine | null>(null);
-  const manualPressedRef = useRef<Set<number>>(new Set());
-  const activeKeyPointersRef = useRef<Map<number, number>>(new Map());
-  const orbitDragRef = useRef<{ active: boolean; pointerId: number; lastX: number; lastY: number }>({
-    active: false,
-    pointerId: -1,
-    lastX: 0,
-    lastY: 0,
-  });
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const stageRef = useRef<Stage | null>(null);
 
+  const [stageLoading, setStageLoading] = useState(true);
   const [webglError, setWebglError] = useState<string | null>(null);
   const [cameraMenuOpen, setCameraMenuOpen] = useState(false);
   const [recentJudgment, setRecentJudgment] = useState<'perfect' | 'good' | 'miss' | null>(null);
   const [dismissedSummary, setDismissedSummary] = useState(false);
-  const isVi = language === 'vi';
 
-  const latestPropsRef = useRef({
-    song,
-    leftHandColor,
-    rightHandColor,
-    noteColorMode,
-    handSplitMode,
+  const isVi = language === 'vi';
+  const normalizedView = normalizeOpenPianoView(cameraPreset);
+
+  // Track hands visual & transpose from clock snapshot so performance updates automatically
+  const initialSnap = clock.getSnapshot();
+  const [perfKey, setPerfKey] = useState({
+    transpose: initialSnap.transpose,
+    leftVisual: initialSnap.hands.left.visual,
+    rightVisual: initialSnap.hands.right.visual,
+  });
+
+  const latestRef = useRef({
+    view: normalizedView,
     show3dHands,
-    show3dWaterfall,
-    cameraPreset,
-    externalPressedMidis,
     onSnapshotTick,
   });
-  latestPropsRef.current = {
-    song,
-    leftHandColor,
-    rightHandColor,
-    noteColorMode,
-    handSplitMode,
+  latestRef.current = {
+    view: normalizedView,
     show3dHands,
-    show3dWaterfall,
-    cameraPreset,
-    externalPressedMidis,
     onSnapshotTick,
   };
 
@@ -143,223 +125,191 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
     return () => window.clearTimeout(timer);
   }, [score?.lastJudgment, score?.lastJudgmentSeq]);
 
-  // Reset user orbit offset when switching camera presets
+  // Pre-compute OpenPiano biomechanical two-hand performance for the active song
+  const plannedPerformance = useMemo(
+    () =>
+      buildOpenPianoPerformance(song, handSplitMode, perfKey.transpose, {
+        left: { audio: true, visual: perfKey.leftVisual },
+        right: { audio: true, visual: perfKey.rightVisual },
+      }),
+    [song, handSplitMode, perfKey.transpose, perfKey.leftVisual, perfKey.rightVisual],
+  );
+
+  // Sync updated song notes into the live OpenPiano stage smoothly
   useEffect(() => {
-    engineRef.current?.resetOrbit();
-  }, [cameraPreset]);
+    const stage = stageRef.current;
+    if (!stage) return;
+    stage.setNotes(plannedPerformance, 420);
+  }, [plannedPerformance]);
 
-  // Mount Three.js WebGL2 engine + 60fps animation loop
+  // Sync hands visibility toggle immediately
   useEffect(() => {
-    const el = mountRef.current;
-    if (!el) return;
+    stageRef.current?.showHands(show3dHands);
+  }, [show3dHands]);
 
-    let engine: PianoStage3DEngine | null = null;
-    try {
-      engine = new PianoStage3DEngine(el);
-      engineRef.current = engine;
-      setWebglError(null);
-    } catch (err) {
-      setWebglError(
-        err instanceof Error
-          ? err.message
-          : 'WebGL 3D is not available on this device/browser.',
-      );
-      return;
-    }
+  // Mount OpenPiano photorealistic WebGL2 stage + 60fps render loop
+  useEffect(() => {
+    const container = containerRef.current;
+    const canvas = canvasRef.current;
+    if (!container || !canvas) return;
 
-    const handleResize = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        engine?.resize(Math.floor(rect.width), Math.floor(rect.height));
-      }
-    };
-    handleResize();
-
-    let ro: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      ro = new ResizeObserver(handleResize);
-      ro.observe(el);
-    } else {
-      window.addEventListener('resize', handleResize);
-    }
-
+    let cancelled = false;
     let rafId = 0;
-    let lastTs = performance.now();
-    let lastUiReport = 0;
-    let wasPlaying = clock.getVisualState().isPlaying;
+    let bgTimer = 0;
+    let ro: ResizeObserver | null = null;
+    let mountedStage: Stage | null = null;
 
-    const bgTimer = window.setInterval(() => {
-      if (!clock.getVisualState().isPlaying) return;
-      const now = performance.now();
-      const elapsed = Math.max(0, (now - lastTs) / 1000);
-      if (document.hidden || elapsed >= 0.25) {
-        lastTs = now;
-        const snap = clock.advance(Math.min(elapsed, 2.0));
-        wasPlaying = snap.isPlaying;
-        latestPropsRef.current.onSnapshotTick(snap);
-      }
-    }, 200);
+    setStageLoading(true);
+    setWebglError(null);
 
-    const frame = () => {
-      const now = performance.now();
-      const rawDelta = Math.max(0, (now - lastTs) / 1000);
-      lastTs = now;
-      const clampedDelta = Math.min(rawDelta, 0.25);
+    void createStage(canvas)
+      .then((stage) => {
+        if (cancelled) {
+          stage.dispose();
+          return;
+        }
+        mountedStage = stage;
+        stageRef.current = stage;
 
-      const snap = clock.advance(clampedDelta);
-      const p = latestPropsRef.current;
+        const rect = container.getBoundingClientRect();
+        stage.size(Math.max(1, Math.floor(rect.width)), Math.max(1, Math.floor(rect.height)));
+        stage.showHands(latestRef.current.show3dHands);
+        stage.setNotes(plannedPerformance);
+        setStageLoading(false);
 
-      const combinedPressed = new Set<number>(manualPressedRef.current);
-      for (const m of p.externalPressedMidis) combinedPressed.add(m);
+        const handleResize = () => {
+          const r = container.getBoundingClientRect();
+          if (r.width > 0 && r.height > 0) {
+            stage.size(Math.floor(r.width), Math.floor(r.height));
+          }
+        };
 
-      engine?.renderFrame({
-        song: p.song,
-        currentTimeSec: snap.currentTimeSec,
-        transpose: snap.transpose,
-        hands: snap.hands,
-        handSplitMode: p.handSplitMode,
-        noteColorMode: p.noteColorMode,
-        leftHandColor: p.leftHandColor,
-        rightHandColor: p.rightHandColor,
-        show3dHands: p.show3dHands,
-        show3dWaterfall: p.show3dWaterfall,
-        cameraPreset: p.cameraPreset,
-        manualPressedMidis: combinedPressed,
-        waitingMidis: new Set(snap.waitingMidis),
-        isPlaying: snap.isPlaying,
-        dtSec: clampedDelta,
+        if (typeof ResizeObserver !== 'undefined') {
+          ro = new ResizeObserver(handleResize);
+          ro.observe(container);
+        } else {
+          window.addEventListener('resize', handleResize);
+        }
+
+        let lastTs = performance.now();
+        let lastUiReport = 0;
+        let wasPlaying = clock.getVisualState().isPlaying;
+
+        bgTimer = window.setInterval(() => {
+          if (!clock.getVisualState().isPlaying) return;
+          const now = performance.now();
+          const elapsed = Math.max(0, (now - lastTs) / 1000);
+          if (document.hidden || elapsed >= 0.25) {
+            lastTs = now;
+            const snap = clock.advance(Math.min(elapsed, 2.0));
+            wasPlaying = snap.isPlaying;
+            latestRef.current.onSnapshotTick(snap);
+          }
+        }, 200);
+
+        const renderLoop = () => {
+          if (cancelled) return;
+          const now = performance.now();
+          const rawDelta = Math.max(0, (now - lastTs) / 1000);
+          lastTs = now;
+          const clampedDelta = Math.min(rawDelta, 0.25);
+
+          const snap = clock.advance(clampedDelta);
+
+          // Keep performance planning synced if user toggles hand visibility or transpose
+          setPerfKey((prev) =>
+            prev.transpose === snap.transpose &&
+            prev.leftVisual === snap.hands.left.visual &&
+            prev.rightVisual === snap.hands.right.visual
+              ? prev
+              : {
+                  transpose: snap.transpose,
+                  leftVisual: snap.hands.left.visual,
+                  rightVisual: snap.hands.right.visual,
+                },
+          );
+
+          stage.frame(Math.max(0, snap.currentTimeSec), latestRef.current.view);
+
+          if ((snap.isPlaying && now - lastUiReport > 100) || (wasPlaying && !snap.isPlaying)) {
+            lastUiReport = now;
+            latestRef.current.onSnapshotTick(snap);
+          }
+          wasPlaying = snap.isPlaying;
+
+          rafId = requestAnimationFrame(renderLoop);
+        };
+
+        rafId = requestAnimationFrame(renderLoop);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setStageLoading(false);
+        setWebglError(
+          err instanceof Error
+            ? err.message
+            : 'WebGL 2 photorealistic piano stage could not initialize on this device.',
+        );
       });
 
-      if ((snap.isPlaying && now - lastUiReport > 100) || (wasPlaying && !snap.isPlaying)) {
-        lastUiReport = now;
-        p.onSnapshotTick(snap);
-      }
-      wasPlaying = snap.isPlaying;
-
-      rafId = requestAnimationFrame(frame);
-    };
-
-    rafId = requestAnimationFrame(frame);
-
     return () => {
-      window.clearInterval(bgTimer);
-      cancelAnimationFrame(rafId);
+      cancelled = true;
+      if (bgTimer) window.clearInterval(bgTimer);
+      if (rafId) cancelAnimationFrame(rafId);
       if (ro) ro.disconnect();
-      else window.removeEventListener('resize', handleResize);
-      engine?.dispose();
-      engineRef.current = null;
+      if (mountedStage) {
+        mountedStage.dispose();
+      }
+      stageRef.current = null;
     };
   }, [clock]);
 
-  const releaseKeyIfUnheld = (midi: number) => {
-    for (const held of activeKeyPointersRef.current.values()) {
-      if (held === midi) return;
-    }
-    manualPressedRef.current.delete(midi);
-    clock.handleUserNoteOff(midi);
-  };
-
-  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-    const engine = engineRef.current;
-    if (!engine) return;
-    const hitMidi = engine.hitTestKey(e.clientX, e.clientY);
-
-    if (hitMidi !== null) {
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // ignore
-      }
-      activeKeyPointersRef.current.set(e.pointerId, hitMidi);
-      manualPressedRef.current.add(hitMidi);
-      void player.unlock();
-      player.playNote(hitMidi, 1.0, 0.85);
-      clock.handleUserNoteOn(hitMidi);
-      onUserNotePlayed?.();
-      onSnapshotTick(clock.getSnapshot());
-      return;
-    }
-
-    // Dragging on studio background gently orbits camera angle
-    orbitDragRef.current = {
-      active: true,
-      pointerId: e.pointerId,
-      lastX: e.clientX,
-      lastY: e.clientY,
-    };
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // ignore
-    }
-  };
-
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const engine = engineRef.current;
-    if (!engine) return;
-
-    if (activeKeyPointersRef.current.has(e.pointerId)) {
-      const prevMidi = activeKeyPointersRef.current.get(e.pointerId)!;
-      const nextMidi = engine.hitTestKey(e.clientX, e.clientY);
-      if (nextMidi !== null && nextMidi !== prevMidi) {
-        activeKeyPointersRef.current.set(e.pointerId, nextMidi);
-        releaseKeyIfUnheld(prevMidi);
-        manualPressedRef.current.add(nextMidi);
-        player.playNote(nextMidi, 1.0, 0.82);
-        clock.handleUserNoteOn(nextMidi);
-        onSnapshotTick(clock.getSnapshot());
-      }
-      return;
-    }
-
-    if (orbitDragRef.current.active && orbitDragRef.current.pointerId === e.pointerId) {
-      const dx = e.clientX - orbitDragRef.current.lastX;
-      const dy = e.clientY - orbitDragRef.current.lastY;
-      orbitDragRef.current.lastX = e.clientX;
-      orbitDragRef.current.lastY = e.clientY;
-      engine.adjustOrbit(dx, dy);
-    }
-  };
-
-  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (activeKeyPointersRef.current.has(e.pointerId)) {
-      const midi = activeKeyPointersRef.current.get(e.pointerId)!;
-      activeKeyPointersRef.current.delete(e.pointerId);
-      releaseKeyIfUnheld(midi);
-      onSnapshotTick(clock.getSnapshot());
-      return;
-    }
-    if (orbitDragRef.current.pointerId === e.pointerId) {
-      orbitDragRef.current.active = false;
-    }
-  };
-
   const currentCamMeta =
-    CAMERA_PRESETS.find((c) => c.id === cameraPreset) ?? CAMERA_PRESETS[0];
+    OPENPIANO_CAMERA_OPTIONS.find((c) => c.id === normalizedView) ?? OPENPIANO_CAMERA_OPTIONS[0];
 
   const totalJudged = score ? score.perfect + score.good + score.miss : 0;
   const stars =
     score && score.accuracyPct >= 90 ? 3 : score && score.accuracyPct >= 72 ? 2 : 1;
 
   return (
-    <div className="relative flex-1 w-full h-full overflow-hidden bg-[#0a090d] select-none">
-      {/* Three.js WebGL2 Canvas Mount */}
-      <div
-        ref={mountRef}
-        onPointerDown={handlePointerDown}
-        onPointerMove={handlePointerMove}
-        onPointerUp={handlePointerUp}
-        onPointerCancel={handlePointerUp}
-        className="w-full h-full touch-none cursor-grab active:cursor-grabbing"
-        aria-label="3D Concert Piano Stage"
+    <div
+      ref={containerRef}
+      aria-label="3D Concert Piano Stage"
+      className="relative flex-1 w-full h-full overflow-hidden bg-black select-none"
+    >
+      {/* Photorealistic OpenPiano WebGL2 Canvas (click to Play/Pause like openpiano.net) */}
+      <canvas
+        ref={canvasRef}
+        onClick={() => {
+          if (cameraMenuOpen) {
+            setCameraMenuOpen(false);
+            return;
+          }
+          onTogglePlay?.();
+        }}
+        className="block w-full h-full cursor-pointer"
       />
 
-      {/* WebGL unavailable fallback */}
+      {/* OpenPiano-style Preparing Piano Pill while meshes & studio plate load */}
+      {stageLoading && !webglError && (
+        <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center bg-black/75 backdrop-blur-sm">
+          <div className="px-4 py-2.5 rounded-full bg-[#141210]/90 border border-amber-200/25 text-amber-100 text-xs font-medium inline-flex items-center gap-2.5 shadow-2xl">
+            <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
+            <span>
+              {isVi
+                ? 'Đang dựng sân khấu Piano 3D Photorealistic...'
+                : 'Preparing the concert piano...'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* WebGL2 unavailable fallback */}
       {webglError && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-[#0a090d] p-4 text-center">
           <div className="max-w-sm rounded-2xl bg-[#181924] border border-white/15 p-5 text-slate-200 space-y-3">
             <div className="text-sm font-bold text-amber-300">
-              {isVi ? 'Thiết bị chưa hỗ trợ WebGL 3D' : 'WebGL 3D Unavailable'}
+              {isVi ? 'Không thể khởi tạo WebGL2 3D' : 'WebGL2 3D Unavailable'}
             </div>
             <p className="text-xs text-slate-400">{webglError}</p>
             {onSwitchTo2D && (
@@ -375,7 +325,7 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
         </div>
       )}
 
-      {/* OpenPiano-inspired Cinematic 21:9 Letterbox Bars */}
+      {/* OpenPiano-style Cinematic 21:9 Letterbox Bars */}
       {cinematic && (
         <>
           <div className="pointer-events-none absolute top-0 left-0 right-0 h-[9%] bg-black z-10 transition-all" />
@@ -383,9 +333,9 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
         </>
       )}
 
-      {/* OpenPiano-Style Floating Bottom-Right 3D Studio HUD */}
+      {/* OpenPiano-Style Floating Bottom-Right Studio Controls */}
       <div className="absolute bottom-2.5 right-2.5 left-2.5 sm:left-auto z-20 flex flex-wrap items-center justify-end gap-1.5 pointer-events-none">
-        {/* Camera Angle Selector */}
+        {/* 7 Studio Camera Angles Popover */}
         <div className="relative pointer-events-auto">
           <button
             type="button"
@@ -398,8 +348,8 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
           </button>
 
           {cameraMenuOpen && (
-            <div className="absolute right-0 bottom-10 w-44 rounded-xl bg-[#14151e]/95 backdrop-blur border border-amber-200/20 shadow-2xl p-1.5 space-y-0.5 text-[11px]">
-              {CAMERA_PRESETS.map((preset) => (
+            <div className="absolute right-0 bottom-10 w-44 rounded-xl bg-[#141311]/95 backdrop-blur border border-amber-200/20 shadow-2xl p-1.5 space-y-0.5 text-[11px]">
+              {OPENPIANO_CAMERA_OPTIONS.map((preset) => (
                 <button
                   key={preset.id}
                   type="button"
@@ -408,7 +358,7 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
                     setCameraMenuOpen(false);
                   }}
                   className={`w-full text-left px-2.5 py-1.5 rounded-lg font-semibold transition ${
-                    cameraPreset === preset.id
+                    normalizedView === preset.id
                       ? 'bg-amber-400/20 text-amber-200 border border-amber-300/40'
                       : 'text-slate-200 hover:bg-white/10'
                   }`}
@@ -420,7 +370,7 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
           )}
         </div>
 
-        {/* Toggle 3D Articulated Hands */}
+        {/* Toggle Photorealistic 3D Hands */}
         <button
           type="button"
           onClick={onToggle3dHands}
@@ -433,21 +383,6 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
         >
           <Hand className="w-3.5 h-3.5" />
           <span>{isVi ? 'Tay 3D' : 'Hands'}</span>
-        </button>
-
-        {/* Toggle 3D Neon Waterfall (Rousseau/SeeMusic vs Pure OpenPiano) */}
-        <button
-          type="button"
-          onClick={onToggle3dWaterfall}
-          aria-pressed={show3dWaterfall}
-          className={`pointer-events-auto inline-flex items-center gap-1 px-2.5 h-8 rounded-full backdrop-blur border text-[11px] font-semibold shadow-lg transition ${
-            show3dWaterfall
-              ? 'bg-cyan-500/25 border-cyan-400/50 text-cyan-100'
-              : 'bg-black/60 border-white/15 text-slate-300 hover:bg-black/80'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>{isVi ? 'Thác 3D' : '3D Notes'}</span>
         </button>
 
         {/* Toggle Cinematic 21:9 Bars */}
