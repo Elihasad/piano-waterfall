@@ -8,6 +8,7 @@ import {
   Sparkles,
   Star,
   Trophy,
+  Video,
   X,
 } from 'lucide-react';
 import type { NotePlayer } from '../audio/pianoSynth';
@@ -41,6 +42,7 @@ export interface PianoStage3DProps {
   onToggle3dHands?: () => void;
   onToggle3dWaterfall?: () => void;
   onToggleCinematic?: () => void;
+  onOpenVideoExport?: () => void;
   onSwitchTo2D?: () => void;
   onRestart?: () => void;
   onUserNotePlayed?: () => void;
@@ -79,6 +81,7 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
   onToggle3dHands,
   onToggle3dWaterfall,
   onToggleCinematic,
+  onOpenVideoExport,
   onSwitchTo2D,
   onRestart,
   onUserNotePlayed,
@@ -461,6 +464,19 @@ export const PianoStage3D: React.FC<PianoStage3DProps> = ({
           <Clapperboard className="w-3.5 h-3.5" />
           <span className="hidden sm:inline">Cinematic</span>
         </button>
+
+        {/* Quick Record / Export Video Studio */}
+        {onOpenVideoExport && (
+          <button
+            type="button"
+            onClick={onOpenVideoExport}
+            aria-label={isVi ? 'Quay Video 3D' : 'Record 3D Video'}
+            className="pointer-events-auto inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-rose-600/85 hover:bg-rose-500 backdrop-blur border border-rose-400/50 text-white text-[11px] font-bold shadow-lg transition"
+          >
+            <Video className="w-3.5 h-3.5" />
+            <span>{isVi ? 'Video' : 'Rec'}</span>
+          </button>
+        )}
 
         {/* Quick Return to 2D Waterfall */}
         {onSwitchTo2D && (

@@ -8,6 +8,7 @@ export interface NotePlayer {
   setReverbMix?(mix: number): void;
   setStringsPad?(enabled: boolean, volume?: number): void;
   setAcousticRealism?(enabled: boolean): void;
+  getRecordingStream?(): MediaStream | null;
   getAudioTime?(): number | null;
   playNote(
     midi: number,
@@ -107,6 +108,7 @@ export class PianoSynth implements NotePlayer {
   private dryGain: GainNode | null = null;
   private wetGain: GainNode | null = null;
   private masterGain: GainNode | null = null;
+  private recordDest: MediaStreamAudioDestinationNode | null = null;
   private lowShelf: BiquadFilterNode | null = null;
   private midPresence: BiquadFilterNode | null = null;
   private highShelf: BiquadFilterNode | null = null;
@@ -248,6 +250,21 @@ export class PianoSynth implements NotePlayer {
 
   setAcousticRealism(enabled: boolean): void {
     this.acousticRealism = enabled;
+  }
+
+  /**
+   * Returns a pristine stereo Web Audio MediaStream tapped off the master bus
+   * for zero-noise client-side concert video recording (MP4 / WebM).
+   */
+  getRecordingStream(): MediaStream | null {
+    const ctx = this.ensureContext();
+    if (!ctx || !this.masterGain) return null;
+    if (typeof ctx.createMediaStreamDestination !== 'function') return null;
+    if (!this.recordDest) {
+      this.recordDest = ctx.createMediaStreamDestination();
+      this.masterGain.connect(this.recordDest);
+    }
+    return this.recordDest.stream;
   }
 
   private ensureMechanicalBuffers(ctx: AudioContext): void {

@@ -386,12 +386,22 @@ export function renderWaterfallFrame(
     }
   }
 
-  // 6. Hit glow & rising spark particles
+  // 6. Hit glow, subtle vertical concert light beams & rising spark particles
   if (effectsEnabled) {
     for (const [midi, activeColor] of activeKeyColors.entries()) {
       const keyRect = layout.byMidi.get(midi);
       if (!keyRect) continue;
       const cx = keyRect.x + keyRect.width / 2;
+
+      // Subtle Rousseau-style vertical keybeam rising from hit key
+      const beamH = Math.min(waterfallHeight * 0.42, 130);
+      const beamGrad = ctx.createLinearGradient(cx, waterfallHeight, cx, waterfallHeight - beamH);
+      beamGrad.addColorStop(0, hexToRgba(activeColor, 0.24));
+      beamGrad.addColorStop(0.45, hexToRgba(activeColor, 0.08));
+      beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(keyRect.x - 1, waterfallHeight - beamH, keyRect.width + 2, beamH);
+
       const grad = ctx.createRadialGradient(
         cx,
         waterfallHeight,

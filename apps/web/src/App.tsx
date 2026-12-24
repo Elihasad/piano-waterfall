@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Box, ChevronDown, Hand, Loader2, Music2, Pause, Play, SkipBack, SlidersHorizontal } from 'lucide-react';
+import { Box, ChevronDown, Hand, Loader2, Music2, Pause, Play, SkipBack, SlidersHorizontal, Square } from 'lucide-react';
 import { MidiInputManager, type MidiDeviceState } from './audio/midiInput';
 import { PianoSynth } from './audio/pianoSynth';
 import { PlaybackClock, type PlaybackSnapshot } from './audio/playbackClock';
@@ -15,6 +15,11 @@ import { PracticePathDrawer, type PracticeStepConfig } from './components/Practi
 import { SettingsModal } from './components/SettingsModal';
 import { TheoryView } from './components/TheoryView';
 import { TopBar } from './components/TopBar';
+import { VideoExportModal, type VideoExportConfig } from './components/VideoExportModal';
+import {
+  StudioVideoRecorder,
+  type RecordedVideoResult,
+} from './core/videoExporter';
 import { ACCOMPANIMENT_STYLES } from './core/accompaniment/accompanimentGenerator';
 import { analyzeSongHarmony } from './core/accompaniment/harmonyAnalyzer';
 import { t } from './core/i18n';
@@ -85,6 +90,13 @@ export default function App() {
   });
   const [showPracticePath, setShowPracticePath] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
+  const [showVideoExport, setShowVideoExport] = useState(false);
+  const [isRecordingVideo, setIsRecordingVideo] = useState(false);
+  const [recordingSec, setRecordingSec] = useState(0);
+  const [recordedVideo, setRecordedVideo] = useState<RecordedVideoResult | null>(null);
+  const [videoExportError, setVideoExportError] = useState<string | null>(null);
+  const videoRecorderRef = useRef<StudioVideoRecorder | null>(null);
+  const playerContainerRef = useRef<HTMLDivElement | null>(null);
   const [focusMode, setFocusMode] = useState(false);
   const [requestedPopover, setRequestedPopover] = useState<'hands' | 'display' | null>(null);
   const [libraryInitialTab, setLibraryInitialTab] = useState<'my' | 'catalog' | 'favorites'>('my');
@@ -388,6 +400,103 @@ export default function App() {
     setSnapshot(clock.getSnapshot());
   }, [clock]);
 
+  const stopVideoRecording = useCallback(async () => {
+    const rec = videoRecorderRef.current;
+    if (!rec) return;
+    videoRecorderRef.current = null;
+    setIsRecordingVideo(false);
+    try {
+      const result = await rec.stop();
+      setRecordedVideo((prev) => {
+        if (prev?.url) URL.revokeObjectURL(prev.url);
+        return result;
+      });
+      setShowVideoExport(true);
+    } catch (err) {
+      setVideoExportError(err instanceof Error ? err.message : String(err));
+      setShowVideoExport(true);
+    }
+  }, []);
+
+  const handleStartVideoRecording = useCallback(
+    async (cfg: VideoExportConfig) => {
+      setVideoExportError(null);
+      try {
+        await player.unlock();
+        if (cfg.restartFromBeginning) {
+          clock.restart();
+          clock.play();
+          setSnapshot(clock.getSnapshot());
+        } else if (!clock.getVisualState().isPlaying) {
+          clock.play();
+          setSnapshot(clock.getSnapshot());
+        }
+
+        const recorder = new StudioVideoRecorder({
+          preset: cfg.preset,
+          title: currentSong.title,
+          composer: currentSong.composer,
+          keyLabel: liveHarmony.key?.label,
+          bpm: currentSong.defaultBpm * clock.getSnapshot().speedRatio,
+          durationSec: currentSong.durationSec,
+          showIntroTitle: cfg.showIntroTitle,
+          showProgressBar: cfg.showProgressBar,
+          includeGrandStaff: cfg.includeGrandStaff,
+          audioStream: player.getRecordingStream?.() ?? null,
+          getSourceCanvases: () => {
+            const root = playerContainerRef.current;
+            if (!root) return { stageCanvas: null, staffCanvas: null };
+            const stageCanvas = root.querySelector<HTMLCanvasElement>(
+              'canvas[aria-label="Piano Waterfall Canvas"], [aria-label="3D Concert Piano Stage"] canvas',
+            );
+            const staffCanvas = root.querySelector<HTMLCanvasElement>(
+              '[title*="Grand Staff"] canvas',
+            );
+            return { stageCanvas, staffCanvas };
+          },
+          getPlaybackState: () => {
+            const vis = clock.getVisualState();
+            const activeChord = liveHarmony.chords.find(
+              (c) => vis.currentTimeSec >= c.startTimeSec && vis.currentTimeSec < c.endTimeSec,
+            );
+            return {
+              currentTimeSec: vis.currentTimeSec,
+              chordSymbol: activeChord?.symbol,
+            };
+          },
+        });
+
+        recorder.start();
+        videoRecorderRef.current = recorder;
+        setRecordingSec(0);
+        setIsRecordingVideo(true);
+        setShowVideoExport(false);
+      } catch (err) {
+        setVideoExportError(err instanceof Error ? err.message : String(err));
+      }
+    },
+    [clock, currentSong, liveHarmony.chords, liveHarmony.key?.label, player],
+  );
+
+  // Live REC duration counter & automatic stop when song finishes
+  useEffect(() => {
+    if (!isRecordingVideo) return;
+    const tId = window.setInterval(() => {
+      setRecordingSec((s) => s + 1);
+    }, 1000);
+    return () => window.clearInterval(tId);
+  }, [isRecordingVideo]);
+
+  useEffect(() => {
+    if (
+      isRecordingVideo &&
+      !snapshot.isPlaying &&
+      snapshot.currentTimeSec >= currentSong.durationSec - 0.05
+    ) {
+      void stopVideoRecording();
+    }
+  }, [isRecordingVideo, snapshot.isPlaying, snapshot.currentTimeSec, currentSong.durationSec, stopVideoRecording]);
+
   const handleApplyPracticeStep = useCallback(
     (cfg: PracticeStepConfig) => {
       clock.setLoop(cfg.loopEnabled, cfg.startMeasure, cfg.endMeasure);
@@ -594,7 +703,7 @@ export default function App() {
       )}
 
       {activeView === 'player' && (
-        <div className="relative flex flex-col w-full h-full bg-[#0c0e16]">
+        <div ref={playerContainerRef} className="relative flex flex-col w-full h-full bg-[#0c0e16]">
           {!focusMode && (
             <>
               <TopBar
@@ -693,6 +802,11 @@ export default function App() {
                   setActiveView('library');
                 }}
                 onOpenSettings={() => setShowSettings(true)}
+                onOpenVideoExport={() => {
+                  setVideoExportError(null);
+                  setShowVideoExport(true);
+                }}
+                isRecordingVideo={isRecordingVideo}
                 requestedPopover={requestedPopover}
                 onClearRequestedPopover={() => setRequestedPopover(null)}
               />
@@ -832,6 +946,25 @@ export default function App() {
             </div>
           )}
 
+          {/* Live Floating REC Pill while Recording Video (excluded from captured canvas!) */}
+          {isRecordingVideo && (
+            <div className="absolute top-14 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-600/95 text-white text-xs font-bold shadow-2xl border border-rose-300/50 backdrop-blur">
+              <span className="w-2.5 h-2.5 rounded-full bg-white animate-pulse" />
+              <span className="font-mono tabular-nums">
+                REC {String(Math.floor(recordingSec / 60)).padStart(2, '0')}:
+                {String(recordingSec % 60).padStart(2, '0')}
+              </span>
+              <button
+                type="button"
+                onClick={() => void stopVideoRecording()}
+                className="ml-1 px-2.5 py-0.5 rounded-full bg-black/35 hover:bg-black/55 text-[11px] font-bold inline-flex items-center gap-1 transition"
+              >
+                <Square className="w-2.5 h-2.5 fill-current" />
+                <span>{settings.language === 'vi' ? 'Dừng & Xuất' : 'Stop & Save'}</span>
+              </button>
+            </div>
+          )}
+
           {(settings.stageMode ?? '2d') === '3d' ? (
             <Suspense
               fallback={
@@ -875,6 +1008,10 @@ export default function App() {
                 onToggleCinematic={() =>
                   handleUpdateSettings({ cinematic3d: !(settings.cinematic3d ?? false) })
                 }
+                onOpenVideoExport={() => {
+                  setVideoExportError(null);
+                  setShowVideoExport(true);
+                }}
                 onSwitchTo2D={() => handleUpdateSettings({ stageMode: '2d' })}
                 onRestart={handleRestart}
                 onUserNotePlayed={handleUserNoteRecorded}
@@ -984,6 +1121,24 @@ export default function App() {
           onReconnectMidi={connectMidi}
           onSave={handleUpdateSettings}
           onClose={() => setShowSettings(false)}
+        />
+      )}
+
+      {showVideoExport && (
+        <VideoExportModal
+          language={settings.language}
+          songTitle={currentSong.title}
+          stageMode={settings.stageMode ?? '2d'}
+          hasGrandStaffVisible={settings.showGrandStaff ?? false}
+          recordedResult={recordedVideo}
+          errorMessage={videoExportError}
+          onStartRecording={(cfg) => void handleStartVideoRecording(cfg)}
+          onDiscardResult={() => {
+            if (recordedVideo?.url) URL.revokeObjectURL(recordedVideo.url);
+            setRecordedVideo(null);
+            setVideoExportError(null);
+          }}
+          onClose={() => setShowVideoExport(false)}
         />
       )}
     </AppShell>

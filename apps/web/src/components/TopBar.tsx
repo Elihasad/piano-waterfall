@@ -30,6 +30,7 @@ import {
   Hand as HandIcon,
   Box,
   Wrench,
+  Video,
 } from 'lucide-react';
 import { t } from '../core/i18n';
 import { midiToNoteLabel } from '../core/noteNames';
@@ -118,6 +119,8 @@ interface TopBarProps {
   onOpenHome?: () => void;
   onOpenLibrary: () => void;
   onOpenSettings: () => void;
+  onOpenVideoExport?: () => void;
+  isRecordingVideo?: boolean;
   requestedPopover?: 'hands' | 'display' | null;
   onClearRequestedPopover?: () => void;
 }
@@ -189,6 +192,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   onOpenHome,
   onOpenLibrary,
   onOpenSettings,
+  onOpenVideoExport,
+  isRecordingVideo = false,
   requestedPopover = null,
   onClearRequestedPopover,
 }) => {
@@ -981,21 +986,45 @@ export const TopBar: React.FC<TopBarProps> = ({
             </button>
           </div>
 
-          {/* 4-Bar Practice Path CTA */}
-          {onOpenPracticePath && (
-            <button
-              type="button"
-              onClick={() => {
-                setOpenPopover(null);
-                onOpenPracticePath();
-              }}
-              className="w-full py-2 px-3 rounded-xl font-bold text-white inline-flex items-center justify-center gap-1.5 shadow-sm transition hover:opacity-95"
-              style={{ background: 'linear-gradient(135deg, #0f766e 0%, #4338ca 100%)' }}
-            >
-              <Compass className="w-4 h-4" />
-              <span>{isVi ? 'Mở Lộ trình tập 4 ô nhịp' : 'Open 4-Bar Practice Path'}</span>
-            </button>
-          )}
+          {/* 4-Bar Practice Path & Export Video CTAs */}
+          <div className="grid grid-cols-1 gap-1.5">
+            {onOpenPracticePath && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onOpenPracticePath();
+                }}
+                className="w-full py-2 px-3 rounded-xl font-bold text-white inline-flex items-center justify-center gap-1.5 shadow-sm transition hover:opacity-95"
+                style={{ background: 'linear-gradient(135deg, #0f766e 0%, #4338ca 100%)' }}
+              >
+                <Compass className="w-4 h-4" />
+                <span>{isVi ? 'Mở Lộ trình tập 4 ô nhịp' : 'Open 4-Bar Practice Path'}</span>
+              </button>
+            )}
+
+            {onOpenVideoExport && (
+              <button
+                type="button"
+                onClick={() => {
+                  setOpenPopover(null);
+                  onOpenVideoExport();
+                }}
+                className="w-full py-2 px-3 rounded-xl font-bold text-white bg-rose-600 hover:bg-rose-500 inline-flex items-center justify-center gap-1.5 shadow-sm transition"
+              >
+                <Video className="w-4 h-4" />
+                <span>
+                  {isRecordingVideo
+                    ? isVi
+                      ? 'Đang quay Video...'
+                      : 'Recording Video...'
+                    : isVi
+                      ? 'Quay & Xuất Video (16:9 / 9:16)'
+                      : 'Record & Export Video (16:9 / 9:16)'}
+                </span>
+              </button>
+            )}
+          </div>
 
           {/* A-B Loop Section */}
           <div className="rounded-xl bg-[#15161f] border border-[#2c2e3b] p-2.5 space-y-2">
